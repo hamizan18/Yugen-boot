@@ -2,42 +2,71 @@
 
 ## Active Milestone
 
-Milestone 1 - Project Foundation
+Milestone 3 - User Interface
 
-## Current Results
+## Development Environment
 
-- EFI application successfully compiled.
-- QEMU successfully boots Yugen Boot.
-- PROJECT FOUNDATION: SUCCESS displayed.
-- Updated AHCI storage configuration works.
+- Windows 11
+- PowerShell
+- Rust stable
+- UEFI 0.41.0
+- QEMU + EDK II
 
-## Important Notes
+## Important Baseline
 
-Preserve the working QEMU configuration
-in scripts/run.ps1.
+Preserve the working AHCI and writable
+virtual FAT configuration in scripts/run.ps1.
 
-## Next Task
+## New Modules
 
-Complete final validation and commit.
+- src/font.rs
+- src/icons.rs
+- src/input.rs
+- src/ui.rs
+
+## Updated Modules
+
+- src/main.rs
+- src/graphics.rs
+- src/scene.rs
+
+## Font Assets
+
+Font generator:
+    scripts/generate_fonts.py
+
+Generated asset:
+    assets/fonts/ui-font.bin
+
+## Verification Commands
+
+    cargo fmt --check
+    cargo check --locked
+    cargo build --locked
+    .\scripts\run.ps1
 
 ## Next Milestone
 
-Milestone 2 - Graphics Engine
+Milestone 4 - Animation Engine
 
-### Planned Implementation
+Planned implementation:
 
-- Initialize UEFI Graphics Output Protocol.
-- Detect screen resolution.
-- Create a graphics abstraction.
-- Implement RGB color handling.
-- Implement pixel rendering.
-- Implement rectangle rendering.
-- Implement circle rendering.
-- Implement line rendering.
-- Implement framebuffer management.
+- Accurate frame timing
+- Animation state
+- Easing functions
+- Background caching
+- Floating particles
+- Parallax mountain layers
+- Pulsating moon
+- Smooth selection highlight
+- Intro animation
+- Animated progress bar
+- Selection transition
+- Loading spinner
 
 ## Restrictions
 
-- Do not modify the real EFI partition.
+- Do not modify scripts/run.ps1 AHCI setup.
+- Do not modify host EFI.
 - Do not install on physical hardware.
-- Test every change in QEMU.
+- Do not implement OS chainloading yet.

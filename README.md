@@ -34,3 +34,40 @@ Use QEMU for development and testing.
 Do not install it on physical hardware
 until the deployment milestone.
 </CodeBlock>
+
+## Current Features
+
+- Standalone UEFI application
+- QEMU-based development environment
+- Software graphics engine
+- Software back buffer
+- RGB color system
+- Graphics primitives
+- Japanese minimalist background
+- Embedded bitmap font renderer
+- Latin and Japanese typography
+- Alpha blending
+- Responsive menu layout
+- Procedural operating system icons
+- Keyboard navigation
+- Selection confirmation
+- Simulated boot countdown
+
+## Font Assets
+
+Yugen Boot uses Noto Sans JP under the
+SIL Open Font License.
+
+Font assets can be regenerated using:
+
+    py -m pip install Pillow
+    py scripts/generate_fonts.py
+
+The generated font is embedded into
+the EFI executable.
+
+## Current Limitations
+
+Operating system entries are simulated.
+Actual EFI chainloading is not implemented.
+
