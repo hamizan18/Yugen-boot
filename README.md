@@ -1,73 +1,47 @@
-<CodeBlock language="markdown" editable>
 # Yugen Boot (幽玄)
 
+An experimental standalone x86_64 UEFI boot manager with a Japanese
+minimalist interface. Development and testing use QEMU and EDK II/OVMF.
 
-An animated UEFI boot manager inspired by
-Japanese minimalist aesthetics and cinematic
-anime interfaces.
-Development Environment
-- Windows 11
-- Rust
-- QEMU
-- EDK II / OVMF
-- PowerShell
-Requirements
-- Rust stable
-- x86_64-unknown-uefi target
-- QEMU with compatible UEFI firmware
-- Git
-Build
-cargo build
-Run
+## Build and run
+
+Requirements: Windows, PowerShell, Rust stable with the
+`x86_64-unknown-uefi` target, and QEMU with compatible UEFI firmware.
+
+```powershell
+cargo fmt --check
+cargo check --locked
+cargo build --locked
+cargo clippy --locked -- -D warnings
 .\scripts\run.ps1
-Development Roadmap
-1. Project Foundation
-2. Graphics Engine
-3. User Interface
-4. Animation Engine
-5. Boot Management
-6. Deployment
-Safety
-This project is experimental.
+```
 
-Use QEMU for development and testing.
-Do not install it on physical hardware
-until the deployment milestone.
-</CodeBlock>
+The script copies the build to the repository's virtual `esp` directory and
+uses a local firmware VARS file. It attaches no physical disk. Never install
+this development build to a real EFI partition or change Windows BCD,
+firmware boot entries, or Secure Boot for testing.
 
-## Current Features
+## Current state
 
-- Standalone UEFI application
-- QEMU-based development environment
-- Software graphics engine
-- Software back buffer
-- RGB color system
-- Graphics primitives
-- Japanese minimalist background
-- Embedded bitmap font renderer
-- Latin and Japanese typography
-- Alpha blending
-- Responsive menu layout
-- Procedural operating system icons
-- Keyboard navigation
-- Selection confirmation
-- Simulated boot countdown
+The graphics engine and simulated UI include a landscape, embedded bitmap
+text, procedural icons, keyboard navigation, countdown and confirmation.
+Milestone 3 is verified for the documented QEMU acceptance scope; see
+[the test report](docs/TEST_REPORT_M3.md) for evidence and limitations.
+Entries do not discover or load operating systems. Animation, chainloading
+and deployment have not been implemented.
 
-## Font Assets
+## Font assets
 
-Yugen Boot uses Noto Sans JP under the
-SIL Open Font License.
+The embedded bitmap is derived from Noto Sans JP and distributed with
+`assets/fonts/OFL.txt`. To regenerate it, obtain the Noto Sans JP variable
+font from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/notosansjp),
+place it at `assets/fonts/NotoSansJP.ttf`, then run:
 
-Font assets can be regenerated using:
+```powershell
+py -m pip install Pillow
+py scripts/generate_fonts.py
+```
 
-    py -m pip install Pillow
-    py scripts/generate_fonts.py
-
-The generated font is embedded into
-the EFI executable.
-
-## Current Limitations
-
-Operating system entries are simulated.
-Actual EFI chainloading is not implemented.
-
+The source TTF is ignored by Git. Its original revision and Pillow version
+were not recorded, so a newly generated binary is not guaranteed to match
+the committed asset byte-for-byte.

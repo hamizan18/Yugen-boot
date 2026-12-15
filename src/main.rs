@@ -3,6 +3,7 @@
 
 extern crate alloc;
 
+mod clock;
 mod font;
 mod graphics;
 mod icons;
@@ -16,6 +17,22 @@ use log::{error, info};
 
 use uefi::prelude::*;
 use uefi::proto::console::gop::GraphicsOutput;
+
+// The firmware clock is wall time, unlike UEFI timer events that may advance
+// in guest time under emulation. It can have only one-second resolution.
+fn clock_milliseconds() -> uefi::Result<u64> {
+    let time = uefi::runtime::get_time()?;
+    time.is_valid().map_err(|_| Status::DEVICE_ERROR)?;
+    Ok(clock::milliseconds(
+        time.year(),
+        time.month(),
+        time.day(),
+        time.hour(),
+        time.minute(),
+        time.second(),
+        time.nanosecond(),
+    ))
+}
 
 use font::Font;
 use graphics::Graphics;
@@ -92,6 +109,10 @@ fn run() -> uefi::Result {
 
     gfx.present(&mut gop)?;
 
+    // Ignore keys pressed during the startup and graphics test screens.
+    uefi::system::with_stdin(|stdin| stdin.reset(false))?;
+    let mut last_time_ms = clock_milliseconds()?;
+
     const POLL_INTERVAL_MS: u32 = 50;
 
     // ==================================
@@ -139,8 +160,13 @@ fn run() -> uefi::Result {
         let old_seconds = state.seconds_left();
         let old_confirmed = state.confirmed;
 
-        // Update countdown.
-        state.tick(POLL_INTERVAL_MS);
+        // Include time spent rendering; do not run the clock after navigation.
+        if !state.paused && !state.confirmed {
+            let now_ms = clock_milliseconds()?;
+            let elapsed = now_ms.saturating_sub(last_time_ms);
+            last_time_ms = last_time_ms.max(now_ms);
+            state.tick(u32::try_from(elapsed).unwrap_or(u32::MAX));
+        }
 
         // Detect changes.
         if state.seconds_left() != old_seconds || state.confirmed != old_confirmed {

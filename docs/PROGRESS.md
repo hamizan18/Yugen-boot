@@ -1,117 +1,30 @@
 # Project Progress
 
-## Milestone 1 - Project Foundation
+## Milestone 1 — Project Foundation
 
-Status: RUNTIME VERIFIED
+Status: completed previously; developer reported QEMU runtime verification.
 
-### Verified Results
+## Milestone 2 — Graphics Engine
 
-- [x] EFI application compiled
-- [x] Virtual EFI disk prepared
-- [x] QEMU automation script working
-- [x] Application successfully executed in QEMU
-- [x] PROJECT FOUNDATION: SUCCESS displayed
+Status: completed previously; developer reported test-pattern, landscape and
+motion verification. Milestone 3's test report records this audit's own
+regression evidence separately.
 
-### Notes
+## Milestone 3 — User Interface
 
-The QEMU storage configuration was updated
-to use an explicit AHCI controller.
+Status: COMPLETED for the documented QEMU acceptance scope. All 21 listed
+functional checks passed; the final isolated run showed default confirmation
+9.49 seconds after the menu was detected for a nominal 10-second countdown.
+See `TEST_REPORT_M3.md` for evidence and limitations.
 
-### Remaining Tasks
+The interface uses embedded bitmap text, procedural icons, simulated menu
+entries, keyboard navigation, a countdown and confirmation. Input queued
+during startup is reset after the first menu frame. The UEFI real-time clock
+tracks the countdown; slow rendering can delay visible updates. OS selection
+does not load an operating system.
 
-- [ ] Final source code validation
-- [ ] Documentation review
-- [ ] Commit and push to GitHub
+## Milestones 4–6
 
-## Milestone 2 - Graphics Engine
-
-Status: NOT STARTED
-
-## Milestone 3 - User Interface
-
-Status: NOT STARTED
-
-## Milestone 4 - Animation Engine
-
-Status: NOT STARTED
-
-## Milestone 5 - Boot Management
-
-Status: NOT STARTED
-
-## Milestone 6 - Deployment
-
-Status: NOT STARTED
-
-## Milestone 2 - Graphics Engine
-
-Status: IN PROGRESS
-
-### Implementation
-
-- [ COMPLETED ] GOP initialization
-- [ COMPLETED ] Screen resolution detection
-- [ COMPLETED ] RGB color system
-- [ COMPLETED ] Pixel rendering
-- [ COMPLETED ] Rectangle rendering
-- [ COMPLETED ] Line rendering
-- [ COMPLETED ] Circle rendering
-- [ COMPLETED ] Triangle rendering
-- [ COMPLETED ] Vertical gradient
-- [ COMPLETED ] Software back buffer
-- [ COMPLETED ] GOP frame presentation
-- [ COMPLETED ] Japanese minimalist background
-- [ COMPLETED ] Motion rendering test
-
-### Verification
-
-- [ COMPLETED ] Cargo fmt passed
-- [ COMPLETED ] Cargo check passed
-- [ COMPLETED ] Cargo build passed
-- [ COMPLETED ] QEMU test pattern verified
-- [ COMPLETED ] Background rendering verified
-- [ COMPLETED ] Motion test verified
-- [ COMPLETED ] Existing AHCI configuration preserved
-
-## Milestone 3 - User Interface
-
-Status: IN PROGRESS
-
-### Implementation
-
-- [ COMPLETED ] Bitmap font generation
-- [ COMPLETED ] Embedded font assets
-- [ COMPLETED ] Latin font rendering
-- [ COMPLETED ] Japanese font rendering
-- [ COMPLETED ] Alpha blending
-- [ COMPLETED ] Procedural OS icons
-- [ COMPLETED ] Responsive layout
-- [ COMPLETED ] Menu components
-- [ COMPLETED ] Keyboard navigation
-- [ COMPLETED ] Wrap-around selection
-- [ COMPLETED ] Countdown display
-- [ COMPLETED ] Selection confirmation
-- [ COMPLETED ] Application loop
-
-### Verification
-
-- [ COMPLETED ] Cargo fmt passed
-- [ COMPLETED ] Cargo check passed
-- [ COMPLETED ] Cargo build passed
-- [ COMPLETED ] QEMU graphics regression test passed
-- [ COMPLETED ] Latin and Japanese fonts verified
-- [ COMPLETED ] Icon rendering verified
-- [ COMPLETED ] Keyboard navigation verified
-- [ COMPLETED ] Countdown verified
-- [ COMPLETED ] Confirmation screen verified
-- [ COMPLETED ] Existing AHCI configuration preserved
-
-### Limitations
-
-Operating system entries are simulated.
-Countdown uses approximate polling intervals.
-No actual chainloading is performed.
-
-## Milestone 4 - Animation Engine
-
-Status: NOT STARTED
+- Milestone 4 — Animation Engine: NOT STARTED.
+- Milestone 5 — Boot Management: NOT STARTED.
+- Milestone 6 — Deployment: NOT STARTED.
