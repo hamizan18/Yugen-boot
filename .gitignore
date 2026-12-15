@@ -1,0 +1,28 @@
+# Rust compilation
+/target/
+
+# Virtual EFI System Partition
+/esp/
+
+# Virtual firmware
+/firmware/
+
+# Disk images
+*.img
+*.qcow2
+*.fd
+
+# Environment and secrets
+.env
+.env.*
+
+# Logs
+*.log
+
+# Editor settings
+.vscode/
+.idea/
+
+# Windows
+Thumbs.db
+Desktop.ini

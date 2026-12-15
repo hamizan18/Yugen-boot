@@ -1,0 +1,24 @@
+
+[package]
+name = "yugen-boot"
+version = "0.1.0"
+edition = "2024"
+description = "Japanese minimalist animated UEFI boot manager"
+
+[dependencies]
+uefi = { version = "=0.41.0", features = [
+    "logger",
+    "panic_handler",
+    "alloc",
+    "global_allocator"
+] }
+
+log = "0.4"
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = 3
+lto = true
