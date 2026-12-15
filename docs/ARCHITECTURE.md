@@ -169,3 +169,46 @@ After Completing a Task
 - Update HANDOFF.md.
 - Record architectural decisions.
   </CodeBlock>
+
+  ## Graphics Engine Architecture
+
+### graphics.rs
+
+Responsibilities:
+- RGB color representation
+- Color interpolation
+- Software back buffer
+- Pixel clipping
+- Rectangle rendering
+- Line rendering
+- Circle rendering
+- Triangle rendering
+- Vertical gradient
+- GOP presentation
+
+### scene.rs
+
+Responsibilities:
+- Graphics test pattern
+- Japanese minimalist background
+- Mountain layers
+- Static particles
+- Decorative elements
+
+### main.rs
+
+Responsibilities:
+- UEFI initialization
+- GOP initialization
+- Resolution detection
+- Application lifecycle
+- Graphics demo execution
+- Error reporting
+
+### Rendering Pipeline
+
+Scene
+    -> Graphics Engine
+    -> Software Back Buffer
+    -> GOP BLT
+    -> Display

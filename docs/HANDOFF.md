@@ -2,42 +2,51 @@
 
 ## Active Milestone
 
-Milestone 1 - Project Foundation
+Milestone 2 - Graphics Engine
 
-## Current Results
+## Development Environment
 
-- EFI application successfully compiled.
-- QEMU successfully boots Yugen Boot.
-- PROJECT FOUNDATION: SUCCESS displayed.
-- Updated AHCI storage configuration works.
+Windows 11, PowerShell, Rust, QEMU.
 
-## Important Notes
+## Important Baseline
 
-Preserve the working QEMU configuration
-in scripts/run.ps1.
+Preserve the working AHCI and writable
+virtual FAT configuration in scripts/run.ps1.
 
-## Next Task
+## New Modules
 
-Complete final validation and commit.
+- src/graphics.rs
+- src/scene.rs
+
+## Rendering Strategy
+
+Software back buffer and GOP BufferToVideo.
+
+## Verification Required
+
+Run:
+
+    cargo fmt --check
+    cargo check --locked
+    cargo build --locked
+    .\scripts\run.ps1
+
+Verify test pattern, background, and motion.
 
 ## Next Milestone
 
-Milestone 2 - Graphics Engine
+Milestone 3 - User Interface
 
-### Planned Implementation
-
-- Initialize UEFI Graphics Output Protocol.
-- Detect screen resolution.
-- Create a graphics abstraction.
-- Implement RGB color handling.
-- Implement pixel rendering.
-- Implement rectangle rendering.
-- Implement circle rendering.
-- Implement line rendering.
-- Implement framebuffer management.
+Planned features:
+- Font rendering
+- Japanese typography
+- Operating system icons
+- Menu layout
+- Selection highlight
+- Countdown display
 
 ## Restrictions
 
-- Do not modify the real EFI partition.
-- Do not install on physical hardware.
-- Test every change in QEMU.
+Do not modify host EFI.
+Do not modify Windows BCD.
+Do not install on physical hardware.
