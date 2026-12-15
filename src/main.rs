@@ -3,31 +3,43 @@
 
 extern crate alloc;
 
+mod font;
 mod graphics;
+mod icons;
+mod input;
 mod scene;
+mod ui;
 
 use core::time::Duration;
+
 use log::{error, info};
+
 use uefi::prelude::*;
 use uefi::proto::console::gop::GraphicsOutput;
 
-use graphics::{Color, Graphics};
+use font::Font;
+use graphics::Graphics;
+use input::Action;
+use ui::UiState;
+
+// ======================================
+// APPLICATION ENTRY POINT
+// ======================================
 
 #[entry]
 fn main() -> Status {
     uefi::helpers::init().unwrap();
 
-    match run_graphics_demo() {
+    match run() {
         Ok(()) => {
-            info!("GRAPHICS ENGINE: SUCCESS");
-
+            info!("USER INTERFACE: SUCCESS");
             boot::stall(Duration::from_secs(3));
 
             Status::SUCCESS
         }
 
         Err(err) => {
-            error!("Graphics Engine error: {:?}", err);
+            error!("Yugen Boot error: {:?}", err);
 
             boot::stall(Duration::from_secs(10));
 
@@ -36,124 +48,111 @@ fn main() -> Status {
     }
 }
 
-fn run_graphics_demo() -> uefi::Result {
-    info!("================================");
-    info!("        YUGEN BOOT v0.2");
-    info!("================================");
-    info!("Initializing Graphics Engine...");
+// ======================================
+// MAIN APPLICATION
+// ======================================
 
+fn run() -> uefi::Result {
+    info!("================================");
+    info!("       YUGEN BOOT v0.3");
+    info!("================================");
+
+    // 1. Initialize graphics.
     let handle = boot::get_handle_for_protocol::<GraphicsOutput>()?;
 
     let mut gop = boot::open_protocol_exclusive::<GraphicsOutput>(handle)?;
 
-    let mode = gop.current_mode_info();
-
-    let (width, height) = mode.resolution();
+    let (width, height) = gop.current_mode_info().resolution();
 
     info!("Resolution: {}x{}", width, height);
-    info!("Pixel format: {:?}", mode.pixel_format());
-
-    boot::stall(Duration::from_secs(2));
 
     let mut gfx = Graphics::new(width, height);
 
-    // ==================================
-    // PHASE 1 - Graphics primitives
-    // ==================================
+    // 2. Load the embedded font.
+    let font = Font::load();
 
+    info!("[OK] Font loaded");
+    info!("[OK] Graphics initialized");
+    info!("[OK] User interface initialized");
+
+    boot::stall(Duration::from_secs(2));
+
+    // 3. Run a short graphics regression test.
     scene::render_test_pattern(&mut gfx);
 
     gfx.present(&mut gop)?;
 
-    boot::stall(Duration::from_secs(5));
+    boot::stall(Duration::from_secs(2));
 
-    // ==================================
-    // PHASE 2 - Japanese background
-    // ==================================
+    // 4. Create UI state.
+    let mut state = UiState::new();
 
-    scene::render_background(&mut gfx);
-
-    gfx.present(&mut gop)?;
-
-    boot::stall(Duration::from_secs(5));
-
-    // ==================================
-    // PHASE 3 - Back buffer motion test
-    // ==================================
-
-    render_motion_test(&mut gfx, &mut gop)?;
-
-    // ==================================
-    // PHASE 4 - Final background
-    // ==================================
-
-    scene::render_background(&mut gfx);
+    // 5. Render the first frame.
+    ui::render(&mut gfx, &font, &state);
 
     gfx.present(&mut gop)?;
 
-    boot::stall(Duration::from_secs(30));
+    const POLL_INTERVAL_MS: u32 = 50;
 
-    Ok(())
-}
+    // ==================================
+    // APPLICATION LOOP
+    // ==================================
 
-// A simple animation to test frame rendering
-fn render_motion_test(gfx: &mut Graphics, gop: &mut GraphicsOutput) -> uefi::Result {
-    let width = gfx.width() as i32;
-    let height = gfx.height() as i32;
+    loop {
+        let mut redraw = false;
 
-    let dark = Color::new(16, 19, 16);
-    let sage = Color::new(154, 175, 146);
+        // Read keyboard input.
+        if let Some(action) = input::poll()? {
+            match action {
+                Action::Exit => {
+                    break;
+                }
 
-    let radius = (width.min(height) / 20).max(1);
+                Action::Up if !state.confirmed => {
+                    state.move_up();
+                    redraw = true;
+                }
 
-    let start_x = radius;
-    let end_x = (width - radius - 1).max(start_x);
+                Action::Down if !state.confirmed => {
+                    state.move_down();
+                    redraw = true;
+                }
 
-    let total_frames = 180;
+                Action::Confirm => {
+                    if state.confirmed {
+                        state.return_to_menu();
+                    } else {
+                        state.confirm();
+                    }
 
-    for frame in 0..total_frames {
-        let t = frame as f32 / (total_frames - 1) as f32;
+                    redraw = true;
+                }
 
-        // Smoothstep interpolation
-        let eased = t * t * (3.0 - 2.0 * t);
+                _ => {}
+            }
+        }
 
-        let x = start_x + ((end_x - start_x) as f32 * eased) as i32;
+        // Wait before polling again.
+        boot::stall(Duration::from_millis(u64::from(POLL_INTERVAL_MS)));
 
-        gfx.clear(dark);
+        // Store the previous state.
+        let old_seconds = state.seconds_left();
+        let old_confirmed = state.confirmed;
 
-        // Movement track
-        gfx.draw_line(
-            (start_x, height / 2),
-            (end_x, height / 2),
-            Color::new(52, 66, 52),
-        );
+        // Update countdown.
+        state.tick(POLL_INTERVAL_MS);
 
-        // Moving circle
-        gfx.draw_circle(x, height / 2, radius, sage);
+        // Detect changes.
+        if state.seconds_left() != old_seconds || state.confirmed != old_confirmed {
+            redraw = true;
+        }
 
-        // Progress bar
-        let bar_width = width * 60 / 100;
-        let bar_x = (width - bar_width) / 2;
+        // Render only when the UI changes.
+        if redraw {
+            ui::render(&mut gfx, &font, &state);
 
-        gfx.draw_rect(
-            bar_x,
-            height * 80 / 100,
-            bar_width,
-            4,
-            Color::new(52, 66, 52),
-        );
-
-        gfx.draw_rect(
-            bar_x,
-            height * 80 / 100,
-            (bar_width as f32 * t) as i32,
-            4,
-            sage,
-        );
-
-        gfx.present(gop)?;
-
-        boot::stall(Duration::from_millis(16));
+            gfx.present(&mut gop)?;
+        }
     }
 
     Ok(())

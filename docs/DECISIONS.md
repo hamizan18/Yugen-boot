@@ -76,3 +76,67 @@ Limitations:
 
 Status: Accepted
 
+## ADR-009: Embedded Bitmap Font Rendering
+
+Decision:
+Generate bitmap glyph data during development
+and embed it into the EFI executable.
+
+Implementation:
+- Noto Sans JP
+- Python and Pillow
+- Custom YGF1 binary format
+- Rust bitmap font renderer
+- Alpha blending
+
+Reason:
+Avoid runtime TrueType parsing inside UEFI.
+
+Limitations:
+- Limited glyph coverage
+- No advanced text shaping
+- Basic font scaling
+
+Status: Accepted
+
+## ADR-010: Responsive UI Layout
+
+Decision:
+Use a virtual design resolution of 640x360.
+
+Reason:
+Preserve UI proportions across different
+GOP display resolutions.
+
+Status: Accepted
+
+## ADR-011: Input and UI State
+
+Decision:
+Separate keyboard polling, UI state,
+and graphics rendering.
+
+Implementation:
+- input.rs
+- ui.rs
+- UiState
+- Action enum
+
+Reason:
+Prepare the application for the future
+animation and boot management modules.
+
+Status: Accepted
+
+## ADR-012: Event-based UI Redrawing
+
+Decision:
+Redraw the static interface only when
+the UI state changes.
+
+Reason:
+Reduce unnecessary software rendering
+before the animation engine is implemented.
+
+Status: Accepted
+

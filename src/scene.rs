@@ -38,6 +38,7 @@ pub fn render_test_pattern(gfx: &mut Graphics) {
     for i in 0..20 {
         gfx.draw_pixel(w / 2 + i * 4, h * 9 / 10, white);
     }
+    render_decorations(gfx);
 }
 
 // ======================================
@@ -131,9 +132,6 @@ pub fn render_background(gfx: &mut Graphics) {
         (w * 120 / 100, h),
         MOUNTAIN_NEAR,
     );
-
-    // 7. Minimalist decorative elements
-    render_decorations(gfx);
 }
 
 // ======================================

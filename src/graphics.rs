@@ -62,6 +62,35 @@ impl Graphics {
         }
     }
 
+    pub fn blend_pixel(&mut self, x: i32, y: i32, color: Color, alpha: u8) {
+        if alpha == 0 || x < 0 || y < 0 {
+            return;
+        }
+
+        let x = x as usize;
+        let y = y as usize;
+
+        if x >= self.width || y >= self.height {
+            return;
+        }
+
+        let index = y * self.width + x;
+
+        let dst = self.buffer[index];
+
+        let a = u32::from(alpha);
+        let inv = 255 - a;
+
+        let blend = |src: u8, background: u8| -> u8 {
+            ((u32::from(src) * a + u32::from(background) * inv + 127) / 255) as u8
+        };
+
+        self.buffer[index] = BltPixel::new(
+            blend(color.r, dst.red),
+            blend(color.g, dst.green),
+            blend(color.b, dst.blue),
+        );
+    }
     pub fn width(&self) -> usize {
         self.width
     }

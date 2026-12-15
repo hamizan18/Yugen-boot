@@ -212,3 +212,48 @@ Scene
     -> Software Back Buffer
     -> GOP BLT
     -> Display
+
+## User Interface Architecture
+
+### font.rs
+
+- Embedded bitmap font parsing
+- Unicode glyph lookup
+- Text measurement
+- Text scaling
+- Alpha bitmap rendering
+- Centered text rendering
+
+### icons.rs
+
+- Procedural icon rendering
+- Windows-style icon
+- Linux-style icon
+- Firmware icon
+
+### input.rs
+
+- UEFI keyboard polling
+- Action mapping
+
+### ui.rs
+
+- UI state
+- Menu entry data
+- Responsive layout
+- Header and title
+- OS selection menu
+- Countdown display
+- Confirmation screen
+
+### Application Pipeline
+
+Keyboard
+    -> Input module
+    -> UI state
+    -> UI renderer
+    -> Graphics engine
+    -> Software back buffer
+    -> GOP BLT
+    -> Display
+
