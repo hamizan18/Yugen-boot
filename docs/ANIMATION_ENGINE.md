@@ -37,7 +37,7 @@ UEFI keyboard → UI state → animation update
 cached sky → animated scene → scale to GOP → dim/fade → native-resolution UI → GOP BLT
 ```
 
-The graphics regression pattern is presented briefly before the animation starts. Firmware keyboard input is reset after that pattern, so keys typed during it are not accidentally applied to the intro or menu.
+Normal startup presents a dark frame while discovery and timing initialize, then begins the intro. The old graphics regression pattern appears only when explicitly built with `--features graphics-test`; it is not shown in normal builds. Firmware keyboard input is reset after startup initialization so queued keys cannot accidentally select an entry.
 
 ## Customization and performance
 

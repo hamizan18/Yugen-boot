@@ -69,11 +69,13 @@ fn run() -> uefi::Result {
     let mut gfx = Graphics::new(width, height);
     let font = Font::load();
 
-    // Preserve the graphics regression pattern without delaying menu access.
-    scene::render_test_pattern(&mut gfx);
-    gfx.present(&mut gop)?;
-    uefi_boot::stall(Duration::from_secs(1));
-    uefi::system::with_stdin(|stdin| stdin.reset(false))?;
+    // The old primitive test is available only in explicitly requested builds.
+    #[cfg(feature = "graphics-test")]
+    {
+        scene::render_test_pattern(&mut gfx);
+        gfx.present(&mut gop)?;
+        uefi_boot::stall(Duration::from_secs(1));
+    }
 
     // Display the dark first frame while the timer and cached scene initialize.
     gfx.clear(graphics::Color::new(16, 19, 16));
@@ -110,6 +112,8 @@ fn run() -> uefi::Result {
     }
     // Discovery must not count as menu countdown or as animation frame time.
     let mut clock = timing::FrameClock::new()?;
+    // Ignore keys queued during firmware startup and discovery.
+    uefi::system::with_stdin(|stdin| stdin.reset(false))?;
     let mut elapsed_seconds = 0.0_f32;
     let mut delta_seconds = 0.0_f32;
     let frame_duration = Duration::from_micros(1_000_000 / u64::from(config.fps_limit));

@@ -209,6 +209,7 @@ impl Graphics {
     }
 
     // Draw a line using Bresenham's algorithm
+    #[cfg(feature = "graphics-test")]
     pub fn draw_line(&mut self, start: (i32, i32), end: (i32, i32), color: Color) {
         let (mut x0, mut y0) = start;
         let (x1, y1) = end;

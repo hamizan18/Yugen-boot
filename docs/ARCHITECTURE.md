@@ -11,7 +11,7 @@ EFI partition or physical disk is involved.
 - `timing.rs`: high-resolution elapsed time and frame pacing.
 - `animation.rs`: clamped interpolation and easing.
 - `graphics.rs`: reusable back buffer, blending, clipping, primitives and GOP BLT.
-- `scene.rs`: regression pattern, cached sky, moon, particles and parallax mountains.
+- `scene.rs`: cached sky, moon, particles and parallax mountains; an optional graphics-test pattern.
 - `font.rs`: embedded YGF1 bitmap parsing, glyph lookup, measurement and drawing.
 - `icons.rs`: procedural Windows, Linux-style and firmware icons.
 - `input.rs`: UEFI keyboard polling and action mapping.
@@ -27,7 +27,7 @@ The font contains a fixed subset of Unicode; missing characters use `?`.
 
 Keyboard input updates the UI state. Navigation pauses the optional countdown;
 Enter selects an entry and Escape returns to firmware. Startup input is reset
-after the graphics regression screen.
+after discovery and clock initialization.
 The elapsed-time source is the UEFI Timestamp protocol or a TSC calibrated
 against the firmware clock; see `ANIMATION_ENGINE.md` for timing limitations.
 The cached sky is copied to a bounded 512×320 scene buffer before drawing

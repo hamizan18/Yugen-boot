@@ -45,5 +45,5 @@ firmware entries, existing bootloaders or Secure Boot.
 - Some visual and input scenarios may still require manual verification;
   follow the test report rather than assuming a pass.
 
-The startup input buffer is reset after the first menu frame to discard
-keystrokes queued on the startup screens. See `docs/DECISIONS.md`.
+The startup input buffer is reset after initialization to discard keystrokes
+queued during firmware startup and discovery. See `docs/DECISIONS.md`.

@@ -37,9 +37,9 @@ development profile. GOP, blending and TCG performance remain variable.
 
 ## ADR-013: Startup Input
 
-Reset UEFI console input after presenting the initial menu. This discards
-keys queued during the startup and regression-test screens rather than
-letting them unexpectedly select or exit the menu.
+Reset UEFI console input after startup initialization. This discards keys queued
+during firmware startup and discovery rather than unexpectedly selecting or
+exiting the menu. The old test pattern is opt-in via `graphics-test`.
 
 ## ADR-014: Countdown Clock
 

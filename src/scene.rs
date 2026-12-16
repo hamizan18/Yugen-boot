@@ -1,6 +1,7 @@
 use crate::animation::smoothstep;
 use crate::graphics::{Color, Graphics};
 
+#[cfg(feature = "graphics-test")]
 pub fn render_test_pattern(gfx: &mut Graphics) {
     let w = gfx.width() as i32;
     let h = gfx.height() as i32;
@@ -57,6 +58,7 @@ const MOON_OUTER: Color = Color::new(36, 48, 37);
 const MOON_INNER: Color = Color::new(49, 65, 49);
 
 const SAGE: Color = Color::new(154, 175, 146);
+#[cfg(feature = "graphics-test")]
 const LIGHT: Color = Color::new(225, 231, 220);
 
 // The sky is independent of animation and is built once at the GOP resolution.
@@ -165,6 +167,7 @@ fn render_particles(gfx: &mut Graphics, time: f32, reveal: f32) {
 // DECORATIVE COMPONENTS
 // ======================================
 
+#[cfg(feature = "graphics-test")]
 fn render_decorations(gfx: &mut Graphics) {
     let w = gfx.width() as i32;
     let h = gfx.height() as i32;
