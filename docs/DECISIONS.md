@@ -56,7 +56,8 @@ explicit opt-in generic paths; do not scan or rewrite BootOrder/Boot####
 variables. Identify entries by a checked device-path/file-path hash and hand
 the full path to firmware LoadImage/StartImage. Prechecks and cooperative
 self-recursion guards reduce accidents but do not replace firmware security
-or eliminate races. Debian 12 booted in QEMU; real Windows remains unverified.
+or eliminate races. Debian 12 and Windows Server 2025 Evaluation reached their
+login prompts through Yugen in isolated QEMU; Windows 10/11 remain unverified.
 
 ## ADR-016: Safe Configuration and Firmware Actions
 
@@ -65,3 +66,20 @@ entire file on errors and disable automatic countdown by default. Firmware
 settings are requested only by explicit selection and only when supported;
 this writes OsIndications and resets the virtual machine in testing. Returning
 to firmware is a separate action. Never use host firmware for development.
+
+## ADR-017: M5 Closure Boundary
+
+The owner accepts M5 as complete within the documented isolated-QEMU
+acceptance scope. M6 may be planned for Windows 10/11, physical firmware,
+Secure Boot, installation and recovery compatibility. No physical deployment is
+approved by this decision. Preserve the historical results and evidence
+limitations in `MILESTONE_5_CLOSURE.md`; defer outstanding work in `BACKLOG.md`.
+
+## ADR-018: Release Packaging Boundary
+
+Build a local locked release with rust-lld `/Brepro` and `/debug:none`, record
+the toolchain, revision and dirty status, and include checksums and available
+dependency notices. Two independent builds matched on the test machine; this is
+not a hermetic or cross-machine reproducibility guarantee. No project license
+has been selected, and the unsigned package is for isolated VM review only.
+Neither public distribution nor physical installation is authorized.

@@ -1,6 +1,6 @@
 # Boot Management
 
-M5 is **in progress**, not complete or ready for deployment. An official Debian 12 image reached its login prompt through Yugen in isolated QEMU; real Windows boot and firmware without settings-indication support remain unverified. No host hardware, Secure Boot enforcement, host ESP, BCD or physical firmware testing was performed.
+M5 acceptance is **complete within the documented isolated-QEMU scope**. Debian 12 and Windows Server 2025 Evaluation reached their login prompts through Yugen, and native U-Boot was tested without firmware-settings support. Windows 10/11 and physical deployment remain unverified. No host hardware, Secure Boot enforcement, host ESP, host BCD or physical firmware testing was performed.
 
 ## Discovery
 
@@ -18,7 +18,7 @@ The exact running image, fallback `\EFI\BOOT\BOOTX64.EFI`, byte-identical copies
 
 ## Firmware actions
 
-Escape and `Return to Firmware` return from the application. `UEFI Settings` is separate: when enabled and `OsIndicationsSupported` advertises support, explicit selection sets the boot-to-firmware-UI bit in `OsIndications` and performs a cold reset. This writes a firmware variable; it was tested only with copied virtual VARS. Unsupported firmware behavior has not been exercised. Discovery alone writes no firmware variables.
+Escape and `Return to Firmware` return from the application. `UEFI Settings` is separate: when enabled and `OsIndicationsSupported` advertises support, explicit selection sets the boot-to-firmware-UI bit in `OsIndications` and performs a cold reset. This writes a firmware variable; it was tested only with copied virtual VARS. On native U-Boot without support, the settings action was hidden and return to firmware worked. Discovery alone writes no firmware variables.
 
 ## Isolated manual testing
 
@@ -33,4 +33,4 @@ Use Windows PowerShell, Rust with `x86_64-unknown-uefi`, QEMU and its EDK II fir
 
 Close each VM before starting or changing its media. In Multi, inspect duplicate Windows-labelled fixtures, the invalid shim and valid GRUB fixture; select each valid entry and check its returned status and the run's `debug.log`. The labels represent fixture copies, not installed operating systems. Empty shows no bootable entries; SelfCopy exercises the cooperative self guard; ShimPreferred exercises shim preference. Test settings only in the isolated VM and expect a virtual reset into firmware when supported. Test countdown via `-ConfigText` as described in [Configuration](CONFIGURATION.md); navigate to pause it and check that returned images do not retry.
 
-Observed isolated runs covered multi-volume fixture success and deliberate error returns, invalid images, shim preference, configured IDs, countdown safety, generic targets, self-copy, virtual USB removal and EDK II settings. An official Debian 12 cloud image reached its login prompt through Yugen; its SHA-512 matched Debian's published checksum before and after the run. A nominal five-second countdown was observed at 4.67 seconds from the first detected menu frame, not a precision benchmark. Real Windows and firmware lacking indication support remain unverified. Never infer their outcome from fixtures or the Debian test.
+Observed isolated runs covered multi-volume fixture success and deliberate error returns, invalid images, shim preference, configured IDs, countdown safety, generic targets, self-copy, virtual USB removal and supported and unsupported firmware-settings cases. Debian 12 and Windows Server 2025 Evaluation reached their login prompts through Yugen; the Windows test used a separate virtual disk and snapshot. A nominal five-second countdown was observed at 4.67 seconds from the first detected menu frame, not a precision benchmark. Windows 10/11 and physical deployment remain unverified. See `TEST_REPORT_M5.md` for evidence and limits.

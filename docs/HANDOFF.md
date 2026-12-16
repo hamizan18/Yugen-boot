@@ -2,10 +2,16 @@
 
 ## Active milestone
 
-Milestone 5 — Boot Management: **in progress**, not complete or deployment
-ready. An official Debian 12 virtual image reached its login prompt through
-Yugen; real Windows and unsupported-firmware cases remain unverified. See
+Milestone 5 — Boot Management: **complete within its isolated-QEMU acceptance
+scope**, not physical deployment approval. Debian 12 and Windows Server 2025
+Evaluation reached their login prompts through Yugen; native U-Boot without
+firmware-settings support was tested. Windows 10/11 remain unverified. See
 `TEST_REPORT_M5.md`, `BOOT_MANAGEMENT.md` and `CONFIGURATION.md`.
+
+M6.1 produced a local unsigned package under `dist/yugen-boot` and tested its
+release EFI with a generic fixture in isolated QEMU. M6.2 may be planned, but
+project licensing, signing and physical deployment remain unresolved. See
+`RELEASE_PROCESS.md`, `TEST_REPORT_M6_1.md` and `BACKLOG.md`.
 
 ## Environment and commands
 
@@ -31,8 +37,9 @@ firmware entries, existing bootloaders or Secure Boot.
 
 ## Known limitations
 
-- A returned EFI status is not proof of an OS boot. Debian was observed to reach
-  its login prompt; actual Windows and unsupported firmware remain untested.
+- A returned EFI status is not proof of an OS boot. The Debian and Windows
+  Server virtual guests reached their login prompts through Yugen. Windows
+  10/11 and physical hardware remain unverified; see `TEST_REPORT_M5.md`.
 - Candidate validation has a time-of-check/time-of-use race; the cooperative
   self marker is not a security boundary against modified binaries.
 - Timing uses UEFI Timestamp or a TSC calibrated against the firmware RTC;

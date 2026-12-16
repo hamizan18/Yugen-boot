@@ -41,5 +41,6 @@ entries. The selected volume and path form the full device path passed to
 firmware LoadImage/StartImage. GOP and clock protocols are released before
 the call and reacquired afterwards; Yugen does not call ExitBootServices or
 bypass firmware validation. See `BOOT_MANAGEMENT.md` for checks and risks.
-Fixture chainloading and a Debian 12 boot to the login prompt were exercised
-in QEMU; real Windows boot, unsupported firmware and deployment remain unverified.
+Fixture chainloading and Debian 12 and Windows Server 2025 Evaluation boots to
+their login prompts were exercised in QEMU. A native U-Boot run covered the
+unsupported firmware-settings case. Windows 10/11 and deployment remain unverified.

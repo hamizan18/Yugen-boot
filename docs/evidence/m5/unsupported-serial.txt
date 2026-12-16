@@ -1,0 +1,54 @@
+
+U-Boot SPL 2025.01-3+deb13u1 (Jun 24 2026 - 09:07:15 +0000)
+Video: 1024x768x32
+        alloc_simple() alloc space exhausted
+Trying to boot from SPI
+Jumping to 64-bit U-Boot: Note many features are missing
+
+
+U-Boot 2025.01-3+deb13u1 (Jun 24 2026 - 09:07:15 +0000)
+
+CPU:   QEMU Virtual CPU version 2.5+
+DRAM:  1 GiB
+Core:  20 devices, 13 uclasses, devicetree: separate
+Loading Environment from nowhere... OK
+Video: 1024x768x0
+Model: QEMU x86 (I440FX)
+Net:         eth_initialize() No ethernet found.
+[?25h
+Hit any key to stop autoboot:  2  1  0 
+Scanning for bootflows in all bootdevs
+Seq  Method       State   Uclass    Part  Name                      Filename
+---  -----------  ------  --------  ----  ------------------------  ----------------
+Scanning global bootmeth 'efi_mgr':
+7[r[999;999H[6n8     efi_var_to_file() Cannot persist EFI variables without system partition
+Hunting with: nvme
+Hunting with: qfw
+Hunting with: scsi
+scanning bus for devices...
+Hunting with: virtio
+Scanning bootdev 'qfw_pio.bootdev':
+fatal: no kernel available
+Scanning bootdev 'virtio-blk#0.bootdev':
+  0  efi          ready   virtio       1  virtio-blk#0.bootdev.part /EFI/BOOT/BOOTX64.EFI
+** Booting bootflow 'virtio-blk#0.bootdev.part_1' with efi
+       efi_run_image() Booting /\EFI\BOOT\BOOTX64.EFI
+[ INFO]:  src\main.rs@062: YUGEN BOOT — boot manager
+[ INFO]:  src\main.rs@067: Resolution: 1024x768
+[ WARN]: src\timing.rs@077: UEFI Timestamp unavailable or unsuitable; calibrating TSC against RTC. TSC frequency changes or unsynchronized CPUs can affect timing.
+[ INFO]:  src\main.rs@043: BOOT MANAGER: EXIT
+Boot failed (err=-14)
+Hunting with: ide
+Bus 0: not available  Bus 1: OK 
+  Device 2: Model: QEMU Firm: 2.5+ Ser#: QEMU DVD-ROM
+            Type: Removable CD ROM
+            Capacity: not available
+  Device 3: not available
+Hunting with: usb
+No USB controllers found
+Hunting with: ethernet
+            eth_init() No ethernet found.
+No more bootdevs
+---  -----------  ------  --------  ----  ------------------------  ----------------
+(1 bootflow, 1 valid)
+=> 

@@ -48,7 +48,10 @@ Non-goals
 ## Implementation status
 
 M1–M2 were previously reported by the developer; M3–M4 passed their
-documented QEMU acceptance scope. M5 is in progress: discovery and
-chainloading have been exercised with isolated EFI fixtures, not actual
-Windows or Linux boots. Unsupported firmware behavior remains unverified.
-Deployment is not ready. See `BOOT_MANAGEMENT.md` and `CONFIGURATION.md`.
+documented QEMU acceptance scope. M5 acceptance is complete within isolated
+QEMU: Debian 12 and Windows Server 2025 Evaluation reached their login prompts,
+and native unsupported firmware was tested. Windows 10/11 and physical
+deployment remain unverified. See `BOOT_MANAGEMENT.md` and `CONFIGURATION.md`.
+
+M6 is ready for planning and compatibility preparation, not implementation or
+physical deployment approval. See `MILESTONE_5_CLOSURE.md` and `BACKLOG.md`.

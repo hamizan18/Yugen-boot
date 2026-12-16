@@ -2,6 +2,9 @@
 /target/
 /tests/host/target/
 
+# Generated release packages
+/dist/
+
 # Virtual EFI System Partition
 /esp/
 

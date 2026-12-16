@@ -30,13 +30,15 @@ for evidence and limitations.
 
 ## Milestone 5 — Boot Management
 
-Status: **IN PROGRESS**, not completed. Isolated QEMU tests exercised
-discovery, generic chainloading, status recovery, configuration and a virtual
-firmware-settings action. An official Debian 12 cloud image booted to its login
-prompt through Yugen; real Windows and unsupported-firmware tests remain blocked.
-A virtual USB hot-unplug test recovered to the menu. No host hardware or Secure
-Boot enforcement test was performed. See `TEST_REPORT_M5.md`.
+Status: **COMPLETED within the documented isolated-QEMU acceptance scope**:
+54/54 acceptance cases passed. Debian 12 and Windows Server 2025 Evaluation
+reached their login prompts through Yugen; native U-Boot without firmware-settings
+support was tested. Windows 10/11, physical hardware and Secure Boot enforcement
+remain unverified. See `TEST_REPORT_M5.md`.
 
 ## Milestone 6 — Deployment
 
-NOT STARTED; M5 is not deployment acceptance.
+M6.1 release preparation: **COMPLETED for local isolated-QEMU testing**, with
+an unsigned package and an unresolved project-license decision. M6.2 is ready
+for planning with documented limitations; physical deployment and public release
+are not approved. See `RELEASE_PROCESS.md`, `TEST_REPORT_M6_1.md` and `BACKLOG.md`.
