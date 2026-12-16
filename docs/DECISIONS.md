@@ -28,14 +28,12 @@ Scale and center a 640×360 virtual design to the GOP resolution.
 Keep keyboard polling separate from UI state and rendering. The menu and
 confirmation screen are simulated; no boot entry is chainloaded.
 
-## ADR-012: Event-Based Redrawing
+## ADR-012: Redrawing Strategy
 
-Redraw the static UI on state changes rather than continuously. The visible
-update waits until rendering returns.
-
-Compile the application at optimization level 2 in the development profile;
-the software renderer remains debuggable but spends less time drawing each
-frame. Dependencies retain their normal development profile.
+M3 redrew only on state changes. M4 continuously redraws animated layers
+at a 30 FPS pacing target and caches the static sky. The application package
+uses development optimization level 2; dependencies retain their normal
+development profile. GOP, blending and TCG performance remain variable.
 
 ## ADR-013: Startup Input
 
@@ -45,11 +43,8 @@ letting them unexpectedly select or exit the menu.
 
 ## ADR-014: Countdown Clock
 
-Use UEFI `GetTime` rather than counting polling delays or timer events. The
-timer-event implementation was observed running behind wall time in QEMU,
-although concurrent orphaned QEMU instances confounded that measurement.
-Calendar time includes time spent rendering. Firmware clock resolution
-and adjustments can affect accuracy; a backward adjustment does not decrease
-the last observed time. A firmware clock error is reported rather than silently
-using an inaccurate fallback. Navigation pauses the countdown; returning
-from confirmation leaves it paused.
+M3 used UEFI `GetTime`. M4 uses the higher-resolution UEFI Timestamp
+protocol where available, otherwise an x86 TSC calibrated against the
+firmware RTC. Calibration is bounded; an unusable time source returns an
+error. TSC stability and RTC resolution can affect accuracy. Navigation
+pauses the countdown; returning from confirmation leaves it paused.

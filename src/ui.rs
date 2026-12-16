@@ -1,27 +1,21 @@
-use alloc::format;
+use core::fmt::{self, Write};
 
+use crate::animation::{ease_in, ease_out, lerp, smoothstep};
 use crate::font::Font;
 use crate::graphics::{Color, Graphics};
 use crate::icons::{self, Icon};
-use crate::scene;
-
-// ======================================
-// COLOR PALETTE
-// ======================================
+use crate::input::Action;
 
 const DARK: Color = Color::new(16, 19, 16);
 const PANEL: Color = Color::new(27, 36, 29);
 const BORDER: Color = Color::new(52, 66, 52);
-
 const SAGE: Color = Color::new(154, 175, 146);
 const LIGHT: Color = Color::new(225, 231, 220);
 const MUTED: Color = Color::new(132, 150, 128);
 
 pub const TIMEOUT_SECONDS: u32 = 10;
-
-// ======================================
-// MENU DATA
-// ======================================
+const INTRO_DURATION: f32 = 2.4;
+const TRANSITION_DURATION: f32 = 0.55;
 
 pub struct MenuEntry {
     pub name: &'static str,
@@ -43,71 +37,178 @@ pub const ENTRIES: [MenuEntry; 3] = [
     },
 ];
 
-// ======================================
-// UI STATE
-// ======================================
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    Intro,
+    Menu,
+    ToLoading,
+    Loading,
+    ToMenu,
+}
 
 pub struct UiState {
-    pub selected: usize,
-    pub remaining_ms: u32,
-    pub paused: bool,
-    pub confirmed: bool,
+    phase: Phase,
+    phase_time: f32,
+    selected: usize,
+    remaining: f32,
+    paused: bool,
+    highlights: [f32; ENTRIES.len()],
+    selection_position: f32,
+    confirm_quiet: f32,
+    spinner_time: f32,
 }
 
 impl UiState {
     pub fn new() -> Self {
         Self {
+            phase: Phase::Intro,
+            phase_time: 0.0,
             selected: 0,
-            remaining_ms: TIMEOUT_SECONDS * 1000,
+            remaining: TIMEOUT_SECONDS as f32,
             paused: false,
-            confirmed: false,
+            highlights: [1.0, 0.0, 0.0],
+            spinner_time: 0.0,
+            confirm_quiet: 1.0,
+            selection_position: 0.0,
         }
     }
 
-    pub fn move_up(&mut self) {
-        self.selected = (self.selected + ENTRIES.len() - 1) % ENTRIES.len();
+    /// Returns true only when the caller should exit the application.
+    pub fn handle(&mut self, action: Action) -> bool {
+        if action == Action::Exit {
+            return true;
+        }
+        // Basic UEFI input reports key events, not releases. Require a short
+        // quiet period between confirmations to discard queued repeats.
+        if action == Action::Confirm {
+            let ready = self.confirm_quiet >= 0.25;
+            self.confirm_quiet = 0.0;
+            if !ready {
+                return false;
+            }
+        }
+        match self.phase {
+            Phase::Intro => {
+                // Consume the skip key; in particular Enter must not select.
+                self.phase = Phase::Menu;
+                self.phase_time = 0.0;
+            }
+            Phase::Menu => match action {
+                Action::Up => {
+                    self.selected = (self.selected + ENTRIES.len() - 1) % ENTRIES.len();
+                    self.paused = true;
+                }
+                Action::Down => {
+                    self.selected = (self.selected + 1) % ENTRIES.len();
+                    self.paused = true;
+                }
+                Action::Confirm => self.select(),
+                Action::Exit => {}
+            },
+            Phase::Loading => {
+                if action == Action::Confirm {
+                    self.phase = Phase::ToMenu;
+                    self.phase_time = 0.0;
+                    self.paused = true;
+                }
+            }
+            Phase::ToLoading | Phase::ToMenu => {}
+        }
+        false
+    }
 
+    fn select(&mut self) {
         self.paused = true;
+        self.phase = Phase::ToLoading;
+        self.phase_time = 0.0;
     }
 
-    pub fn move_down(&mut self) {
-        self.selected = (self.selected + 1) % ENTRIES.len();
+    /// Advances by elapsed wall-clock seconds. Negative and non-finite deltas are ignored.
+    pub fn update(&mut self, delta_seconds: f32) {
+        if !delta_seconds.is_finite() || delta_seconds <= 0.0 {
+            return;
+        }
+        self.confirm_quiet = (self.confirm_quiet + delta_seconds).min(1.0);
+        self.spinner_time = (self.spinner_time + delta_seconds % 1.0) % 1.0;
+        // A slow frame must not turn a smooth selection into an instant jump.
+        let blend = delta_seconds / (0.2 + delta_seconds);
+        self.selection_position = lerp(self.selection_position, self.selected as f32, blend);
+        for (index, value) in self.highlights.iter_mut().enumerate() {
+            let target = if index == self.selected { 1.0 } else { 0.0 };
+            *value = lerp(*value, target, blend);
+        }
 
-        self.paused = true;
-    }
-
-    pub fn selected_entry(&self) -> &MenuEntry {
-        &ENTRIES[self.selected]
-    }
-
-    pub fn tick(&mut self, elapsed_ms: u32) {
-        if !self.paused && !self.confirmed {
-            self.remaining_ms = self.remaining_ms.saturating_sub(elapsed_ms);
-
-            if self.remaining_ms == 0 {
-                self.confirmed = true;
+        let mut left = delta_seconds;
+        while left > 0.0 {
+            match self.phase {
+                Phase::Intro | Phase::ToLoading | Phase::ToMenu => {
+                    let duration = if self.phase == Phase::Intro {
+                        INTRO_DURATION
+                    } else {
+                        TRANSITION_DURATION
+                    };
+                    let step = left.min((duration - self.phase_time).max(0.0));
+                    self.phase_time += step;
+                    left -= step;
+                    if self.phase_time >= duration {
+                        self.phase = match self.phase {
+                            Phase::Intro | Phase::ToMenu => Phase::Menu,
+                            Phase::ToLoading => Phase::Loading,
+                            _ => unreachable!(),
+                        };
+                        self.phase_time = 0.0;
+                    } else {
+                        break;
+                    }
+                }
+                Phase::Menu if !self.paused => {
+                    if left >= self.remaining {
+                        left -= self.remaining;
+                        self.remaining = 0.0;
+                        self.select();
+                    } else {
+                        self.remaining -= left;
+                        break;
+                    }
+                }
+                Phase::Menu | Phase::Loading => break,
             }
         }
     }
 
-    pub fn seconds_left(&self) -> u32 {
-        self.remaining_ms.div_ceil(1000)
+    /// Scene reveal in the range 0..=1, independent of menu transitions.
+    pub fn ambient_reveal(&self) -> f32 {
+        if self.phase == Phase::Intro {
+            ease((self.phase_time - 0.4) / 0.5)
+        } else {
+            1.0
+        }
     }
 
-    pub fn confirm(&mut self) {
-        self.confirmed = true;
-        self.paused = true;
-    }
-
-    pub fn return_to_menu(&mut self) {
-        self.confirmed = false;
-        self.paused = true;
+    /// Black overlay opacity: intro landscape reveal, then a selection pulse.
+    pub fn scene_dim(&self) -> u8 {
+        match self.phase {
+            Phase::Intro => (255.0 * (1.0 - smoothstep(self.phase_time / 0.6))) as u8,
+            Phase::ToLoading => {
+                let t = self.phase_time / TRANSITION_DURATION;
+                (100.0 * smoothstep(if t < 0.5 { t * 2.0 } else { (1.0 - t) * 2.0 })) as u8
+            }
+            _ => 0,
+        }
     }
 }
 
-// ======================================
-// RESPONSIVE LAYOUT
-// ======================================
+fn ease(t: f32) -> f32 {
+    smoothstep(t)
+}
+
+fn reveal(time: f32, start: f32, duration: f32) -> f32 {
+    ease((time - start) / duration)
+}
+
+fn faded(color: Color, amount: f32) -> Color {
+    DARK.lerp(color, amount.clamp(0.0, 1.0))
+}
 
 struct Layout {
     scale: f32,
@@ -119,299 +220,328 @@ impl Layout {
     fn new(gfx: &Graphics) -> Self {
         let w = gfx.width() as f32;
         let h = gfx.height() as f32;
-
         let scale = (w / 640.0).min(h / 360.0);
-
-        let design_width = 640.0 * scale;
-        let design_height = 360.0 * scale;
-
         Self {
             scale,
-            offset_x: ((w - design_width) / 2.0) as i32,
-            offset_y: ((h - design_height) / 2.0) as i32,
+            offset_x: ((w - 640.0 * scale) / 2.0) as i32,
+            offset_y: ((h - 360.0 * scale) / 2.0) as i32,
         }
     }
 
     fn px(&self, value: i32) -> i32 {
         (value as f32 * self.scale) as i32
     }
-
     fn x(&self, value: i32) -> i32 {
         self.offset_x + self.px(value)
     }
-
     fn y(&self, value: i32) -> i32 {
         self.offset_y + self.px(value)
     }
 }
 
-// ======================================
-// MAIN UI RENDERER
-// ======================================
-
+/// Draws the interface over the scene already rendered by the caller.
 pub fn render(gfx: &mut Graphics, font: &Font, state: &UiState) {
     let layout = Layout::new(gfx);
-
-    // Background layer from Milestone 2.
-    scene::render_background(gfx);
-
-    // Draw persistent header.
-    draw_header(gfx, font, &layout);
-
-    if state.confirmed {
-        draw_confirmation(gfx, font, state, &layout);
-    } else {
-        draw_title(gfx, font, &layout);
-
-        draw_menu(gfx, font, state, &layout);
-
-        draw_countdown(gfx, font, state, &layout);
-
-        draw_footer(gfx, font, &layout);
+    let (header, title, menu, footer, loading) = match state.phase {
+        Phase::Intro => (
+            reveal(state.phase_time, 0.9, 0.3),
+            reveal(state.phase_time, 1.2, 0.35),
+            reveal(state.phase_time, 1.45, 0.75),
+            reveal(state.phase_time, 2.05, 0.35),
+            0.0,
+        ),
+        Phase::Menu => (1.0, 1.0, 1.0, 1.0, 0.0),
+        Phase::ToLoading => {
+            let t = state.phase_time / TRANSITION_DURATION;
+            let menu = 1.0 - ease_in(t * 2.0);
+            let loading = ease_out((t - 0.5) * 2.0);
+            (1.0, menu, menu, menu, loading)
+        }
+        Phase::Loading => (1.0, 0.0, 0.0, 0.0, 1.0),
+        Phase::ToMenu => {
+            let t = state.phase_time / TRANSITION_DURATION;
+            let loading = 1.0 - ease_in(t * 2.0);
+            let menu = ease_out((t - 0.5) * 2.0);
+            (1.0, menu, menu, menu, loading)
+        }
+    };
+    if header > 0.0 {
+        draw_header(gfx, font, &layout, header);
+    }
+    if title > 0.0 {
+        draw_title(gfx, font, &layout, title);
+    }
+    if menu > 0.0 {
+        draw_menu(gfx, font, state, &layout, menu);
+    }
+    if footer > 0.0 {
+        draw_countdown(gfx, font, state, &layout, footer);
+        draw_footer(gfx, font, &layout, footer);
+    }
+    if loading > 0.0 {
+        draw_loading(gfx, font, state, &layout, loading);
     }
 }
 
-// ======================================
-// HEADER
-// ======================================
-
-fn draw_header(gfx: &mut Graphics, font: &Font, layout: &Layout) {
-    let size = layout.px(10).max(1);
-
+fn draw_header(gfx: &mut Graphics, font: &Font, l: &Layout, alpha: f32) {
+    let size = l.px(10).max(1);
     font.draw_text(
         gfx,
         "YŪGEN / BOOT SYSTEM",
-        layout.x(28),
-        layout.y(18),
+        l.x(28),
+        l.y(18),
         size,
-        SAGE,
+        faded(SAGE, alpha),
     );
-
-    let jp = "幽玄";
-    let jp_size = layout.px(12).max(1);
-
-    let width = font.measure_text(jp, jp_size);
-
-    font.draw_text(gfx, jp, layout.x(612) - width, layout.y(17), jp_size, SAGE);
+    let size = l.px(12).max(1);
+    font.draw_text(
+        gfx,
+        "幽玄",
+        l.x(612) - font.measure_text("幽玄", size),
+        l.y(17),
+        size,
+        faded(SAGE, alpha),
+    );
 }
 
-// ======================================
-// TITLE
-// ======================================
-
-fn draw_title(gfx: &mut Graphics, font: &Font, layout: &Layout) {
+fn draw_title(gfx: &mut Graphics, font: &Font, l: &Layout, alpha: f32) {
+    let shift = ((1.0 - alpha) * 12.0) as i32;
     font.draw_centered(
         gfx,
         "起動",
-        layout.x(320),
-        layout.y(45),
-        layout.px(34).max(1),
-        LIGHT,
+        l.x(320),
+        l.y(45 + shift),
+        l.px(34).max(1),
+        faded(LIGHT, alpha),
     );
-
     font.draw_centered(
         gfx,
         "SELECT YOUR WORLD",
-        layout.x(320),
-        layout.y(98),
-        layout.px(10).max(1),
-        SAGE,
+        l.x(320),
+        l.y(98 + shift),
+        l.px(10).max(1),
+        faded(SAGE, alpha),
     );
 }
 
-// ======================================
-// MENU
-// ======================================
-
-fn draw_menu(gfx: &mut Graphics, font: &Font, state: &UiState, layout: &Layout) {
-    for (index, entry) in ENTRIES.iter().enumerate() {
-        draw_menu_item(gfx, font, layout, entry, index, index == state.selected);
+fn draw_menu(gfx: &mut Graphics, font: &Font, state: &UiState, l: &Layout, alpha: f32) {
+    let x = l.x(175);
+    let width = l.px(290);
+    let height = l.px(40);
+    let border = l.px(1).max(1);
+    // Draw all panels first so the selection bar can travel between rows.
+    for index in 0..ENTRIES.len() {
+        let item_alpha = if state.phase == Phase::Intro {
+            reveal(state.phase_time, 1.45 + index as f32 * 0.12, 0.45)
+        } else {
+            alpha
+        };
+        if item_alpha <= 0.0 {
+            continue;
+        }
+        let y = l.y(129 + index as i32 * 48);
+        gfx.draw_rect(x, y, width, height, faded(BORDER, item_alpha));
+        gfx.draw_rect(
+            x + border,
+            y + border,
+            width - border * 2,
+            height - border * 2,
+            faded(PANEL, item_alpha),
+        );
     }
-}
 
-fn draw_menu_item(
-    gfx: &mut Graphics,
-    font: &Font,
-    layout: &Layout,
-    entry: &MenuEntry,
-    index: usize,
-    selected: bool,
-) {
-    let x = layout.x(175);
-    let y = layout.y(129 + index as i32 * 48);
-
-    let width = layout.px(290);
-    let height = layout.px(40);
-
-    let border = layout.px(1).max(1);
-
-    let background = if selected { SAGE } else { PANEL };
-
-    let foreground = if selected { DARK } else { LIGHT };
-
-    let border_color = if selected { LIGHT } else { BORDER };
-
-    // Outer rectangle (border)
-    gfx.draw_rect(x, y, width, height, border_color);
-
-    // Inner rectangle
-    gfx.draw_rect(
-        x + border,
-        y + border,
-        width - border * 2,
-        height - border * 2,
-        background,
-    );
-
-    // OS icon
-    let icon_size = layout.px(18).max(6);
-
-    icons::draw(
-        gfx,
-        entry.icon,
-        x + layout.px(16),
-        y + (height - icon_size) / 2,
-        icon_size,
-        foreground,
-        background,
-    );
-
-    // OS label
-    let font_size = layout.px(14).max(1);
-    let text_height = font.line_height(font_size);
-
-    font.draw_text(
-        gfx,
-        entry.name,
-        x + layout.px(50),
-        y + (height - text_height) / 2,
-        font_size,
-        foreground,
-    );
-
-    if selected {
+    let bar_alpha = if state.phase == Phase::Intro {
+        reveal(state.phase_time, 1.45, 0.45)
+    } else {
+        alpha
+    };
+    if bar_alpha > 0.0 {
+        let y = l.y(129) + (l.px(48) as f32 * state.selection_position) as i32;
+        gfx.draw_rect(x, y, width, height, faded(LIGHT, bar_alpha));
+        gfx.draw_rect(
+            x + border,
+            y + border,
+            width - border * 2,
+            height - border * 2,
+            faded(SAGE, bar_alpha),
+        );
+        let size = l.px(14).max(1);
         font.draw_text(
             gfx,
             ">",
-            x + width - layout.px(20),
-            y + (height - text_height) / 2,
-            font_size,
-            DARK,
+            x + width - l.px(20),
+            y + (height - font.line_height(size)) / 2,
+            size,
+            faded(DARK, bar_alpha),
         );
+    }
+
+    for (index, entry) in ENTRIES.iter().enumerate() {
+        let item_alpha = if state.phase == Phase::Intro {
+            reveal(state.phase_time, 1.45 + index as f32 * 0.12, 0.45)
+        } else {
+            alpha
+        };
+        if item_alpha <= 0.0 {
+            continue;
+        }
+        let highlight = ease(state.highlights[index]);
+        let y = l.y(129 + index as i32 * 48);
+        let foreground = faded(LIGHT.lerp(DARK, highlight), item_alpha);
+        let background = faded(PANEL.lerp(SAGE, highlight), item_alpha);
+        let icon_size = l.px(18).max(6);
+        icons::draw(
+            gfx,
+            entry.icon,
+            x + l.px(16),
+            y + (height - icon_size) / 2,
+            icon_size,
+            foreground,
+            background,
+        );
+        let size = l.px(14).max(1);
+        let text_y = y + (height - font.line_height(size)) / 2;
+        font.draw_text(gfx, entry.name, x + l.px(50), text_y, size, foreground);
     }
 }
 
-// ======================================
-// COUNTDOWN
-// ======================================
+// Small stack-backed formatter avoids allocating strings on every frame.
+struct TextBuffer {
+    bytes: [u8; 64],
+    len: usize,
+}
 
-fn draw_countdown(gfx: &mut Graphics, font: &Font, state: &UiState, layout: &Layout) {
-    let x = layout.x(230);
-    let y = layout.y(296);
+impl TextBuffer {
+    fn new() -> Self {
+        Self {
+            bytes: [0; 64],
+            len: 0,
+        }
+    }
+    fn as_str(&self) -> &str {
+        core::str::from_utf8(&self.bytes[..self.len]).unwrap_or("")
+    }
+}
 
-    let width = layout.px(180);
-    let height = layout.px(3).max(1);
+impl Write for TextBuffer {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        if text.len() > self.bytes.len() - self.len {
+            return Err(fmt::Error);
+        }
+        self.bytes[self.len..self.len + text.len()].copy_from_slice(text.as_bytes());
+        self.len += text.len();
+        Ok(())
+    }
+}
 
-    gfx.draw_rect(x, y, width, height, BORDER);
-
-    let ratio = state.remaining_ms as f32 / (TIMEOUT_SECONDS * 1000) as f32;
-
-    let fill_width = (width as f32 * ratio.clamp(0.0, 1.0)) as i32;
-
-    gfx.draw_rect(x, y, fill_width, height, SAGE);
-
+fn draw_countdown(gfx: &mut Graphics, font: &Font, state: &UiState, l: &Layout, alpha: f32) {
+    let x = l.x(230);
+    let y = l.y(296);
+    let width = l.px(180);
+    let height = l.px(3).max(1);
+    gfx.draw_rect(x, y, width, height, faded(BORDER, alpha));
+    gfx.draw_rect(
+        x,
+        y,
+        (width as f32 * (state.remaining / TIMEOUT_SECONDS as f32).clamp(0.0, 1.0)) as i32,
+        height,
+        faded(SAGE, alpha),
+    );
+    let mut text = TextBuffer::new();
     if state.paused {
-        font.draw_centered(
-            gfx,
-            "AWAITING SELECTION",
-            layout.x(320),
-            layout.y(304),
-            layout.px(10).max(1),
-            MUTED,
-        );
+        let _ = text.write_str("AWAITING SELECTION");
     } else {
-        let message = format!("AUTO BOOT IN {:02} SEC", state.seconds_left());
-
-        font.draw_centered(
-            gfx,
-            &message,
-            layout.x(320),
-            layout.y(304),
-            layout.px(10).max(1),
-            MUTED,
-        );
+        let seconds =
+            state.remaining as u32 + u32::from(state.remaining > state.remaining as u32 as f32);
+        let _ = write!(text, "AUTO BOOT IN {:02} SEC", seconds);
     }
+    font.draw_centered(
+        gfx,
+        text.as_str(),
+        l.x(320),
+        l.y(304),
+        l.px(10).max(1),
+        faded(MUTED, alpha),
+    );
 }
 
-// ======================================
-// FOOTER
-// ======================================
-
-fn draw_footer(gfx: &mut Graphics, font: &Font, layout: &Layout) {
+fn draw_footer(gfx: &mut Graphics, font: &Font, l: &Layout, alpha: f32) {
     font.draw_centered(
         gfx,
         "↑ ↓ Navigate  ·  Enter Select  ·  Esc Exit",
-        layout.x(320),
-        layout.y(336),
-        layout.px(9).max(1),
-        MUTED,
+        l.x(320),
+        l.y(336),
+        l.px(9).max(1),
+        faded(MUTED, alpha),
     );
 }
 
-// ======================================
-// SELECTION CONFIRMATION
-// ======================================
-
-fn draw_confirmation(gfx: &mut Graphics, font: &Font, state: &UiState, layout: &Layout) {
-    let entry = state.selected_entry();
-
-    let size = layout.px(40).max(6);
-
+fn draw_loading(gfx: &mut Graphics, font: &Font, state: &UiState, l: &Layout, alpha: f32) {
+    let entry = &ENTRIES[state.selected];
+    let size = l.px(40).max(6);
     icons::draw(
         gfx,
         entry.icon,
-        layout.x(320) - size / 2,
-        layout.y(92),
+        l.x(320) - size / 2,
+        l.y(75),
         size,
-        SAGE,
+        faded(SAGE, alpha),
         DARK,
     );
-
     font.draw_centered(
         gfx,
         "接続",
-        layout.x(320),
-        layout.y(144),
-        layout.px(30).max(1),
-        LIGHT,
+        l.x(320),
+        l.y(130),
+        l.px(30).max(1),
+        faded(LIGHT, alpha),
     );
-
-    let message = format!("SELECTED: {}", entry.name);
-
+    // Eight discrete positions keep the spinner independent of floating-point trig.
+    const DOTS: [(i32, i32); 8] = [
+        (0, -12),
+        (8, -8),
+        (12, 0),
+        (8, 8),
+        (0, 12),
+        (-8, 8),
+        (-12, 0),
+        (-8, -8),
+    ];
+    let head = (state.spinner_time * 8.0) as usize % DOTS.len();
+    for (i, &(x, y)) in DOTS.iter().enumerate() {
+        let age = (head + DOTS.len() - i) % DOTS.len();
+        let brightness = (8 - age) as f32 / 8.0;
+        gfx.draw_circle(
+            l.x(320 + x),
+            l.y(190 + y),
+            l.px(2).max(1),
+            faded(SAGE, alpha * brightness),
+        );
+    }
+    let mut text = TextBuffer::new();
+    let _ = write!(text, "SELECTED: {}", entry.name);
     font.draw_centered(
         gfx,
-        &message,
-        layout.x(320),
-        layout.y(205),
-        layout.px(15).max(1),
-        SAGE,
+        text.as_str(),
+        l.x(320),
+        l.y(218),
+        l.px(15).max(1),
+        faded(SAGE, alpha),
     );
-
     font.draw_centered(
         gfx,
         "DEMO MODE - NO OS LOADED",
-        layout.x(320),
-        layout.y(236),
-        layout.px(10).max(1),
-        MUTED,
+        l.x(320),
+        l.y(250),
+        l.px(10).max(1),
+        faded(MUTED, alpha),
     );
-
     font.draw_centered(
         gfx,
         "Enter to return  ·  Esc Exit",
-        layout.x(320),
-        layout.y(310),
-        layout.px(10).max(1),
-        MUTED,
+        l.x(320),
+        l.y(310),
+        l.px(10).max(1),
+        faded(MUTED, alpha),
     );
 }

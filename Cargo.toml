@@ -5,6 +5,9 @@ version = "0.1.0"
 edition = "2024"
 description = "Japanese minimalist animated UEFI boot manager"
 
+[features]
+profiling = []
+
 [dependencies]
 uefi = { version = "=0.41.0", features = [
     "logger",

@@ -104,6 +104,69 @@ impl Graphics {
         self.buffer.fill(color.to_pixel());
     }
 
+    // Restore a cached frame without allocating.
+    pub fn copy_from(&mut self, source: &Self) {
+        assert!(self.width == source.width && self.height == source.height);
+        self.buffer.copy_from_slice(&source.buffer);
+    }
+
+    // Expand a smaller scene into the GOP-sized buffer using a precomputed
+    // horizontal map. UI text is drawn afterwards at native resolution.
+    pub fn scale_from(&mut self, source: &Self, x_map: &[usize]) {
+        assert_eq!(x_map.len(), self.width);
+        if self.width == source.width && self.height == source.height {
+            self.copy_from(source);
+            return;
+        }
+        for y in 0..self.height {
+            let source_y = y * source.height / self.height;
+            let source_row = &source.buffer[source_y * source.width..(source_y + 1) * source.width];
+            let dest_row = &mut self.buffer[y * self.width..(y + 1) * self.width];
+            for (pixel, &source_x) in dest_row.iter_mut().zip(x_map) {
+                *pixel = source_row[source_x];
+            }
+        }
+    }
+
+    // Fade the completed scene in place; 0 leaves it unchanged, 255 is black.
+    pub fn fade_to_black(&mut self, alpha: u8) {
+        if alpha == 0 {
+            return;
+        }
+        if alpha == 255 {
+            self.clear(Color::new(0, 0, 0));
+            return;
+        }
+        let scale = 255 - u32::from(alpha);
+        for pixel in &mut self.buffer {
+            *pixel = BltPixel::new(
+                (u32::from(pixel.red) * scale / 255) as u8,
+                (u32::from(pixel.green) * scale / 255) as u8,
+                (u32::from(pixel.blue) * scale / 255) as u8,
+            );
+        }
+    }
+
+    pub fn blend_circle(&mut self, cx: i32, cy: i32, radius: i32, color: Color, alpha: u8) {
+        if radius < 0 || alpha == 0 {
+            return;
+        }
+        let r2 = i64::from(radius) * i64::from(radius);
+        let x0 = cx.saturating_sub(radius).max(0);
+        let x1 = cx.saturating_add(radius).min(self.width as i32 - 1);
+        let y0 = cy.saturating_sub(radius).max(0);
+        let y1 = cy.saturating_add(radius).min(self.height as i32 - 1);
+        for y in y0..=y1 {
+            let dy = i64::from(y) - i64::from(cy);
+            for x in x0..=x1 {
+                let dx = i64::from(x) - i64::from(cx);
+                if dx * dx + dy * dy <= r2 {
+                    self.blend_pixel(x, y, color, alpha);
+                }
+            }
+        }
+    }
+
     // Draw a single pixel
     pub fn draw_pixel(&mut self, x: i32, y: i32, color: Color) {
         if x < 0 || y < 0 {

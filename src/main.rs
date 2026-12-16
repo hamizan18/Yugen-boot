@@ -3,12 +3,14 @@
 
 extern crate alloc;
 
+mod animation;
 mod clock;
 mod font;
 mod graphics;
 mod icons;
 mod input;
 mod scene;
+mod timing;
 mod ui;
 
 use core::time::Duration;
@@ -18,25 +20,8 @@ use log::{error, info};
 use uefi::prelude::*;
 use uefi::proto::console::gop::GraphicsOutput;
 
-// The firmware clock is wall time, unlike UEFI timer events that may advance
-// in guest time under emulation. It can have only one-second resolution.
-fn clock_milliseconds() -> uefi::Result<u64> {
-    let time = uefi::runtime::get_time()?;
-    time.is_valid().map_err(|_| Status::DEVICE_ERROR)?;
-    Ok(clock::milliseconds(
-        time.year(),
-        time.month(),
-        time.day(),
-        time.hour(),
-        time.minute(),
-        time.second(),
-        time.nanosecond(),
-    ))
-}
-
 use font::Font;
 use graphics::Graphics;
-use input::Action;
 use ui::UiState;
 
 // ======================================
@@ -49,9 +34,7 @@ fn main() -> Status {
 
     match run() {
         Ok(()) => {
-            info!("USER INTERFACE: SUCCESS");
-            boot::stall(Duration::from_secs(3));
-
+            info!("ANIMATION ENGINE: EXIT");
             Status::SUCCESS
         }
 
@@ -70,116 +53,92 @@ fn main() -> Status {
 // ======================================
 
 fn run() -> uefi::Result {
-    info!("================================");
-    info!("       YUGEN BOOT v0.3");
-    info!("================================");
+    info!("YUGEN BOOT — animation engine");
 
-    // 1. Initialize graphics.
     let handle = boot::get_handle_for_protocol::<GraphicsOutput>()?;
-
     let mut gop = boot::open_protocol_exclusive::<GraphicsOutput>(handle)?;
-
     let (width, height) = gop.current_mode_info().resolution();
-
     info!("Resolution: {}x{}", width, height);
 
     let mut gfx = Graphics::new(width, height);
-
-    // 2. Load the embedded font.
     let font = Font::load();
 
-    info!("[OK] Font loaded");
-    info!("[OK] Graphics initialized");
-    info!("[OK] User interface initialized");
-
-    boot::stall(Duration::from_secs(2));
-
-    // 3. Run a short graphics regression test.
+    // Preserve the graphics regression pattern without delaying menu access.
     scene::render_test_pattern(&mut gfx);
-
     gfx.present(&mut gop)?;
-
-    boot::stall(Duration::from_secs(2));
-
-    // 4. Create UI state.
-    let mut state = UiState::new();
-
-    // 5. Render the first frame.
-    ui::render(&mut gfx, &font, &state);
-
-    gfx.present(&mut gop)?;
-
-    // Ignore keys pressed during the startup and graphics test screens.
+    boot::stall(Duration::from_secs(1));
     uefi::system::with_stdin(|stdin| stdin.reset(false))?;
-    let mut last_time_ms = clock_milliseconds()?;
 
-    const POLL_INTERVAL_MS: u32 = 50;
-
-    // ==================================
-    // APPLICATION LOOP
-    // ==================================
+    // Display the dark first frame while the timer and cached scene initialize.
+    gfx.clear(graphics::Color::new(16, 19, 16));
+    gfx.present(&mut gop)?;
+    let mut clock = timing::FrameClock::new()?;
+    // Render the animated landscape at bounded resolution, then scale it
+    // before drawing the interface at native GOP resolution.
+    const MAX_SCENE_WIDTH: usize = 512;
+    const MAX_SCENE_HEIGHT: usize = 320;
+    let (scene_width, scene_height) = if width <= MAX_SCENE_WIDTH && height <= MAX_SCENE_HEIGHT {
+        (width, height)
+    } else if width * MAX_SCENE_HEIGHT > height * MAX_SCENE_WIDTH {
+        (MAX_SCENE_WIDTH, (height * MAX_SCENE_WIDTH / width).max(1))
+    } else {
+        ((width * MAX_SCENE_HEIGHT / height).max(1), MAX_SCENE_HEIGHT)
+    };
+    let mut scene_gfx = Graphics::new(scene_width, scene_height);
+    let x_map: alloc::vec::Vec<usize> = (0..width).map(|x| x * scene_width / width).collect();
+    let mut scene = scene::Scene::new(&scene_gfx);
+    let mut state = UiState::new();
+    let mut elapsed_seconds = 0.0_f32;
+    let mut delta_seconds = 0.0_f32;
+    const FRAME_DURATION: Duration = Duration::from_micros(33_333);
+    #[cfg(feature = "profiling")]
+    let mut profile_label = alloc::string::String::from("FPS: measuring");
+    #[cfg(feature = "profiling")]
+    let mut profile_frames = 0_u32;
+    #[cfg(feature = "profiling")]
+    let mut profile_start = 0.0_f32;
 
     loop {
-        let mut redraw = false;
-
-        // Read keyboard input.
-        if let Some(action) = input::poll()? {
-            match action {
-                Action::Exit => {
-                    break;
-                }
-
-                Action::Up if !state.confirmed => {
-                    state.move_up();
-                    redraw = true;
-                }
-
-                Action::Down if !state.confirmed => {
-                    state.move_down();
-                    redraw = true;
-                }
-
-                Action::Confirm => {
-                    if state.confirmed {
-                        state.return_to_menu();
-                    } else {
-                        state.confirm();
-                    }
-
-                    redraw = true;
-                }
-
-                _ => {}
+        // Bound input work so a stream of repeated keys cannot starve rendering.
+        for _ in 0..16 {
+            let Some(action) = input::poll()? else {
+                break;
+            };
+            if state.handle(action) {
+                return Ok(());
             }
         }
 
-        // Wait before polling again.
-        boot::stall(Duration::from_millis(u64::from(POLL_INTERVAL_MS)));
+        state.update(delta_seconds);
+        scene.render(&mut scene_gfx, elapsed_seconds, state.ambient_reveal());
+        gfx.scale_from(&scene_gfx, &x_map);
+        gfx.fade_to_black(state.scene_dim());
+        ui::render(&mut gfx, &font, &state);
+        #[cfg(feature = "profiling")]
+        font.draw_text(
+            &mut gfx,
+            &profile_label,
+            12,
+            36,
+            16,
+            graphics::Color::new(225, 231, 220),
+        );
+        gfx.present(&mut gop)?;
 
-        // Store the previous state.
-        let old_seconds = state.seconds_left();
-        let old_confirmed = state.confirmed;
-
-        // Include time spent rendering; do not run the clock after navigation.
-        if !state.paused && !state.confirmed {
-            let now_ms = clock_milliseconds()?;
-            let elapsed = now_ms.saturating_sub(last_time_ms);
-            last_time_ms = last_time_ms.max(now_ms);
-            state.tick(u32::try_from(elapsed).unwrap_or(u32::MAX));
-        }
-
-        // Detect changes.
-        if state.seconds_left() != old_seconds || state.confirmed != old_confirmed {
-            redraw = true;
-        }
-
-        // Render only when the UI changes.
-        if redraw {
-            ui::render(&mut gfx, &font, &state);
-
-            gfx.present(&mut gop)?;
+        // Pace against measured work; the next tick includes the actual wait.
+        clock.pace(FRAME_DURATION)?;
+        let frame = clock.tick()?;
+        delta_seconds = frame.delta_seconds;
+        elapsed_seconds = frame.elapsed_seconds;
+        #[cfg(feature = "profiling")]
+        {
+            profile_frames += 1;
+            let interval = elapsed_seconds - profile_start;
+            if interval >= 3.0 {
+                profile_label = alloc::format!("FPS: {:.1}", profile_frames as f32 / interval);
+                profile_frames = 0;
+                profile_start = elapsed_seconds;
+            }
         }
     }
-
-    Ok(())
 }

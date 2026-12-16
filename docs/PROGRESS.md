@@ -23,8 +23,14 @@ during startup is reset after the first menu frame. The UEFI real-time clock
 tracks the countdown; slow rendering can delay visible updates. OS selection
 does not load an operating system.
 
-## Milestones 4–6
+## Milestone 4 — Animation Engine
 
-- Milestone 4 — Animation Engine: NOT STARTED.
+Status: COMPLETED for the documented QEMU acceptance scope. All 25 listed
+scenarios were observed; profiling measured approximately 16.8–18.7 FPS at
+1280×800 in QEMU TCG, below the 30 FPS pacing target. See `TEST_REPORT_M4.md`
+for evidence and limitations. Await user review before beginning Milestone 5.
+
+## Later milestones
+
 - Milestone 5 — Boot Management: NOT STARTED.
 - Milestone 6 — Deployment: NOT STARTED.

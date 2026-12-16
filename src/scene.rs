@@ -1,3 +1,4 @@
+use crate::animation::smoothstep;
 use crate::graphics::{Color, Graphics};
 
 pub fn render_test_pattern(gfx: &mut Graphics) {
@@ -58,101 +59,105 @@ const MOON_INNER: Color = Color::new(49, 65, 49);
 const SAGE: Color = Color::new(154, 175, 146);
 const LIGHT: Color = Color::new(225, 231, 220);
 
-// ======================================
-// DRAW BACKGROUND
-// ======================================
-
-pub fn render_background(gfx: &mut Graphics) {
-    let w = gfx.width() as i32;
-    let h = gfx.height() as i32;
-
-    // 1. Sky gradient
-    gfx.vertical_gradient(DARK, SKY_BOTTOM);
-
-    // 2. Moon and surrounding glow
-    let moon_x = w * 78 / 100;
-    let moon_y = h * 27 / 100;
-    let radius = w.min(h) * 17 / 100;
-
-    gfx.draw_circle(moon_x, moon_y, radius * 125 / 100, MOON_OUTER);
-
-    gfx.draw_circle(moon_x, moon_y, radius, MOON_INNER);
-
-    // 3. Static particles
-    render_particles(gfx);
-
-    // 4. Distant mountain layer
-    gfx.draw_triangle(
-        (-w / 10, h),
-        (w * 18 / 100, h * 40 / 100),
-        (w * 48 / 100, h),
-        MOUNTAIN_FAR,
-    );
-
-    gfx.draw_triangle(
-        (w * 15 / 100, h),
-        (w * 55 / 100, h * 29 / 100),
-        (w * 90 / 100, h),
-        MOUNTAIN_FAR,
-    );
-
-    gfx.draw_triangle(
-        (w * 65 / 100, h),
-        (w, h * 44 / 100),
-        (w * 135 / 100, h),
-        MOUNTAIN_FAR,
-    );
-
-    // 5. Middle mountain layer
-    gfx.draw_triangle(
-        (-w / 5, h),
-        (w * 22 / 100, h * 63 / 100),
-        (w * 65 / 100, h),
-        MOUNTAIN_MID,
-    );
-
-    gfx.draw_triangle(
-        (w * 30 / 100, h),
-        (w * 70 / 100, h * 57 / 100),
-        (w * 120 / 100, h),
-        MOUNTAIN_MID,
-    );
-
-    // 6. Foreground mountain layer
-    gfx.draw_triangle(
-        (-w / 10, h),
-        (w * 25 / 100, h * 80 / 100),
-        (w * 60 / 100, h),
-        MOUNTAIN_NEAR,
-    );
-
-    gfx.draw_triangle(
-        (w * 45 / 100, h),
-        (w * 80 / 100, h * 76 / 100),
-        (w * 120 / 100, h),
-        MOUNTAIN_NEAR,
-    );
+// The sky is independent of animation and is built once at the GOP resolution.
+pub struct Scene {
+    background: Graphics,
 }
 
-// ======================================
-// STATIC PARTICLES
-// ======================================
+impl Scene {
+    pub fn new(gfx: &Graphics) -> Self {
+        let mut background = Graphics::new(gfx.width(), gfx.height());
+        background.vertical_gradient(DARK, SKY_BOTTOM);
+        Self { background }
+    }
 
-fn render_particles(gfx: &mut Graphics) {
-    let w = gfx.width();
-    let h = gfx.height();
+    pub fn render(&mut self, gfx: &mut Graphics, elapsed_seconds: f32, ambient_reveal: f32) {
+        gfx.copy_from(&self.background);
+        let time = elapsed_seconds.max(0.0);
+        let w = gfx.width() as i32;
+        let h = gfx.height() as i32;
+        let reveal = ambient_reveal.clamp(0.0, 1.0);
 
-    for i in 0usize..60 {
-        let x = ((i * 137 + 59) % w) as i32;
-        let y = ((i * 79 + 43) % h) as i32;
+        // A triangular wave avoids relying on floating-point transcendental
+        // functions in no_std while keeping the glow continuously animated.
+        let phase = (time % 6.0) / 3.0;
+        let pulse = smoothstep(if phase <= 1.0 { phase } else { 2.0 - phase });
+        let moon_x = w * 78 / 100;
+        let moon_y = h * 27 / 100;
+        let base_radius = (w.min(h) * 17 / 100).max(1);
+        let radius = ((base_radius as f32) * (0.96 + 0.04 * pulse)).max(1.0) as i32;
+        gfx.blend_circle(
+            moon_x,
+            moon_y,
+            radius * 150 / 100,
+            MOON_OUTER,
+            ((12.0 + pulse * 8.0) * reveal) as u8,
+        );
+        gfx.blend_circle(
+            moon_x,
+            moon_y,
+            radius * 135 / 100,
+            MOON_OUTER,
+            ((20.0 + pulse * 10.0) * reveal) as u8,
+        );
+        gfx.blend_circle(
+            moon_x,
+            moon_y,
+            radius * 120 / 100,
+            MOON_INNER,
+            ((24.0 + pulse * 10.0) * reveal) as u8,
+        );
+        gfx.blend_circle(
+            moon_x,
+            moon_y,
+            radius,
+            MOON_INNER,
+            ((190.0 + pulse * 30.0) * reveal) as u8,
+        );
 
-        let brightness = 0.15 + (i % 4) as f32 * 0.1;
+        render_particles(gfx, time, reveal);
 
-        let color = DARK.lerp(SAGE, brightness);
+        // Each closed profile tiles horizontally, so shifting it never exposes
+        // a gap at either edge of the screen.
+        render_mountains(gfx, time, 2.0, &[64, 40, 68, 29, 65, 44, 64], MOUNTAIN_FAR);
+        render_mountains(gfx, time, 5.0, &[72, 63, 76, 57, 74, 65, 72], MOUNTAIN_MID);
+        render_mountains(gfx, time, 9.0, &[88, 80, 91, 76, 89, 81, 88], MOUNTAIN_NEAR);
+    }
+}
 
-        let radius = if i % 7 == 0 { 2 } else { 1 };
+fn render_mountains(gfx: &mut Graphics, time: f32, speed: f32, heights: &[i32; 7], color: Color) {
+    let w = gfx.width() as i32;
+    let h = gfx.height() as i32;
+    let offset = ((time * speed) % w as f32) as i32;
+    for x in 0..w {
+        let position = (i64::from(x) + i64::from(offset)) % i64::from(w);
+        let scaled = position * 6;
+        let segment = (scaled / i64::from(w)) as usize;
+        let fraction = scaled % i64::from(w);
+        let height = i64::from(heights[segment]) * (i64::from(w) - fraction)
+            + i64::from(heights[segment + 1]) * fraction;
+        let y = (height * i64::from(h) / (i64::from(w) * 100)) as i32;
+        gfx.draw_rect(x, y, 1, h - y, color);
+    }
+}
 
-        gfx.draw_circle(x, y, radius, color);
+fn render_particles(gfx: &mut Graphics, time: f32, reveal: f32) {
+    let w = gfx.width() as i32;
+    let h = gfx.height() as i32;
+    for i in 0..60i32 {
+        let drift_x = (time * (2 + i % 5) as f32 % w as f32) as i32;
+        let drift_y = (time * (3 + i % 7) as f32 % h as f32) as i32;
+        let x = ((i * 137 + 59) % w + drift_x) % w;
+        let y = ((i * 79 + 43) % h + drift_y) % h;
+        // Fade gently at the wrap boundary rather than popping into view.
+        let edge = (y.min(h - 1 - y) as f32 / (h as f32 * 0.08).max(1.0)).clamp(0.0, 1.0);
+        let alpha = ((35 + (i % 5) * 17) as f32 * smoothstep(edge) * reveal) as u8;
+        if i % 7 == 0 {
+            gfx.blend_circle(x, y, 2, SAGE, alpha / 4);
+            gfx.blend_circle(x, y, 1, SAGE, alpha);
+        } else {
+            gfx.blend_pixel(x, y, SAGE, alpha);
+        }
     }
 }
 

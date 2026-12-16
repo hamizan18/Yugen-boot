@@ -6,28 +6,31 @@ EFI partition or physical disk is involved.
 
 ## Current modules
 
-- `main.rs`: UEFI initialization, GOP setup, startup graphics test and event loop.
-- `clock.rs`: conversion of validated firmware calendar time for countdown timing.
-- `graphics.rs`: software back buffer, RGB blending, clipped drawing primitives
-  and GOP buffer-to-video presentation.
-- `scene.rs`: regression pattern and static Japanese landscape.
+- `main.rs`: UEFI initialization, input polling, measured frame loop and GOP presentation.
+- `clock.rs`: validated firmware calendar conversion used for TSC calibration.
+- `timing.rs`: high-resolution elapsed time and frame pacing.
+- `animation.rs`: clamped interpolation and easing.
+- `graphics.rs`: reusable back buffer, blending, clipping, primitives and GOP BLT.
+- `scene.rs`: regression pattern, cached sky, moon, particles and parallax mountains.
 - `font.rs`: embedded YGF1 bitmap parsing, glyph lookup, measurement and drawing.
 - `icons.rs`: procedural Windows, Linux-style and firmware icons.
 - `input.rs`: UEFI keyboard polling and action mapping.
-- `ui.rs`: simulated menu data, layout, state, countdown and confirmation screen.
+- `ui.rs`: simulated entries, explicit animation states, layout and countdown.
 
 The display pipeline is scene and UI rendering → software back buffer → GOP
 BLT. The 640×360 virtual UI is scaled and centered to the current GOP mode.
 The font contains a fixed subset of Unicode; missing characters use `?`.
 
 Keyboard input updates the UI state. Navigation pauses the countdown; Enter
-toggles confirmation and Escape returns to firmware. Startup input is reset
-after the first menu frame so keys queued on the regression screen do not
-activate the menu. The countdown reads the UEFI real-time clock and includes
-time spent rendering. Clock resolution, clock adjustments and slow frame
-presentation can affect the visible deadline.
+confirms or returns from the demo loading screen, and Escape returns to
+firmware. Startup input is reset after the graphics regression screen.
+The elapsed-time source is the UEFI Timestamp protocol or a TSC calibrated
+against the firmware clock; see `ANIMATION_ENGINE.md` for timing limitations.
+The cached sky is copied to a bounded 512×320 scene buffer before drawing
+moving layers. The scene is scaled to GOP resolution; UI text is drawn at
+native resolution. An optional profiling feature reports measured frame rate.
 
 ## Not implemented
 
-Animation, OS discovery, EFI chainloading and configuration are later
-milestones. Menu entries and confirmation are demonstrations only.
+OS discovery, EFI chainloading and deployment are later milestones. Menu
+entries and the animated loading screen are demonstrations only.

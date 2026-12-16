@@ -23,12 +23,13 @@ firmware boot entries, or Secure Boot for testing.
 
 ## Current state
 
-The graphics engine and simulated UI include a landscape, embedded bitmap
-text, procedural icons, keyboard navigation, countdown and confirmation.
-Milestone 3 is verified for the documented QEMU acceptance scope; see
-[the test report](docs/TEST_REPORT_M3.md) for evidence and limitations.
-Entries do not discover or load operating systems. Animation, chainloading
-and deployment have not been implemented.
+The graphics engine and simulated UI include an animated landscape, a
+staged intro, moving selection highlight, countdown and demo loading screen.
+Milestones 3 and 4 were verified for the documented QEMU acceptance scope;
+see [the test report](docs/TEST_REPORT_M4.md) for evidence and limitations.
+See [Animation Engine](docs/ANIMATION_ENGINE.md) for design and customization.
+Entries do not discover or load operating systems. Chainloading and
+deployment have not been implemented.
 
 ## Font assets
 

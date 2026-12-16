@@ -2,9 +2,9 @@
 
 ## Active milestone
 
-Milestone 3 — User Interface: completed for the documented QEMU acceptance
-scope. Milestone 4 has not been started; see `TEST_REPORT_M3.md` for
-evidence and remaining limitations.
+Milestone 4 — Animation Engine: completed for the documented QEMU
+acceptance scope. Await user review before beginning Milestone 5. See
+`TEST_REPORT_M4.md` and `ANIMATION_ENGINE.md` for evidence and limitations.
 
 ## Environment and commands
 
@@ -25,8 +25,10 @@ firmware entries, existing bootloaders or Secure Boot.
 ## Known limitations
 
 - Entries and confirmation are simulated; no OS is loaded.
-- Countdown uses the UEFI real-time clock, which can have one-second
-  resolution or be adjusted. Slow rendering can delay the displayed update.
+- Timing uses UEFI Timestamp or a TSC calibrated against the firmware RTC;
+  an unreliable RTC, unstable TSC or VM migration can affect accuracy.
+- Measured 16.8–18.7 FPS in sampled 1280×800 QEMU TCG profiling runs; the
+  30 FPS pacing target is not guaranteed.
 - Font glyph coverage and small-size rendering are limited; source font
   regeneration is not pinned to a reproducible revision.
 - Very large graphics coordinates can overflow primitive arithmetic.
