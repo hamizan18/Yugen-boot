@@ -1,4 +1,3 @@
-<CodeBlock language="markdown" editable>
 # Project Specification
 
 Project Name
@@ -31,9 +30,9 @@ Functional Requirements
 - Operating system discovery
 - Windows Boot Manager chainloading
 - Linux GRUB chainloading
-- Configurable timeout
-- Configurable default operating system
-- Theme configuration
+- Configurable timeout and default entry
+- Configurable animation quality and frame limit
+- Theme configuration remains a future requirement
 Safety Requirements
 - Never overwrite existing bootloaders.
 - Never modify host EFI during development.
@@ -45,4 +44,11 @@ Non-goals
 - Replacing the Windows kernel.
 - Replacing the Linux kernel.
 - Installing on physical hardware during development.
-  </CodeBlock>
+
+## Implementation status
+
+M1–M2 were previously reported by the developer; M3–M4 passed their
+documented QEMU acceptance scope. M5 is in progress: discovery and
+chainloading have been exercised with isolated EFI fixtures, not actual
+Windows or Linux boots. Unsupported firmware behavior remains unverified.
+Deployment is not ready. See `BOOT_MANAGEMENT.md` and `CONFIGURATION.md`.

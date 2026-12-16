@@ -2,9 +2,10 @@
 
 ## Active milestone
 
-Milestone 4 — Animation Engine: completed for the documented QEMU
-acceptance scope. Await user review before beginning Milestone 5. See
-`TEST_REPORT_M4.md` and `ANIMATION_ENGINE.md` for evidence and limitations.
+Milestone 5 — Boot Management: **in progress**, not complete or deployment
+ready. An official Debian 12 virtual image reached its login prompt through
+Yugen; real Windows and unsupported-firmware cases remain unverified. See
+`TEST_REPORT_M5.md`, `BOOT_MANAGEMENT.md` and `CONFIGURATION.md`.
 
 ## Environment and commands
 
@@ -16,7 +17,13 @@ cargo check --locked
 cargo build --locked
 cargo clippy --locked -- -D warnings
 .\scripts\run.ps1
+cargo test --locked --manifest-path tests/host/Cargo.toml --target x86_64-pc-windows-gnu
 ```
+
+Use the installed host target for the host harness; `CARGO_TARGET_DIR` can
+point to the root `target/host-tests` directory. The final application
+format, check, build, Clippy and profiling Clippy checks passed. The reusable
+host harness passed 8/8 tests offline with the Windows GNU target.
 
 Preserve the `fat:rw:esp`, `ich9-ahci`, and `ide-hd`/`ahci.0` configuration.
 Use only the virtual ESP and firmware files. Do not modify host EFI, BCD,
@@ -24,7 +31,10 @@ firmware entries, existing bootloaders or Secure Boot.
 
 ## Known limitations
 
-- Entries and confirmation are simulated; no OS is loaded.
+- A returned EFI status is not proof of an OS boot. Debian was observed to reach
+  its login prompt; actual Windows and unsupported firmware remain untested.
+- Candidate validation has a time-of-check/time-of-use race; the cooperative
+  self marker is not a security boundary against modified binaries.
 - Timing uses UEFI Timestamp or a TSC calibrated against the firmware RTC;
   an unreliable RTC, unstable TSC or VM migration can affect accuracy.
 - Measured 16.8–18.7 FPS in sampled 1280×800 QEMU TCG profiling runs; the

@@ -23,13 +23,13 @@ firmware boot entries, or Secure Boot for testing.
 
 ## Current state
 
-The graphics engine and simulated UI include an animated landscape, a
-staged intro, moving selection highlight, countdown and demo loading screen.
-Milestones 3 and 4 were verified for the documented QEMU acceptance scope;
-see [the test report](docs/TEST_REPORT_M4.md) for evidence and limitations.
-See [Animation Engine](docs/ANIMATION_ENGINE.md) for design and customization.
-Entries do not discover or load operating systems. Chainloading and
-deployment have not been implemented.
+The animated interface now discovers EFI applications on firmware-exposed
+filesystems and can chainload them. M5 is **in progress**, not completed or
+ready for deployment: Debian 12 reached its login prompt in an isolated QEMU
+test, but real Windows boot and unsupported-firmware behavior remain unverified.
+M3 and M4 were verified only for their documented QEMU acceptance scope; see
+[M4's report](docs/TEST_REPORT_M4.md). See [Boot Management](docs/BOOT_MANAGEMENT.md),
+[Configuration](docs/CONFIGURATION.md) and [Animation Engine](docs/ANIMATION_ENGINE.md).
 
 ## Font assets
 

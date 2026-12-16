@@ -1,0 +1,9 @@
+[package]
+name = "yugen-m5-hosttests"
+version = "0.0.0"
+edition = "2024"
+
+[workspace]
+
+[dependencies]
+uefi = { version = "=0.41.0", features = ["alloc"] }

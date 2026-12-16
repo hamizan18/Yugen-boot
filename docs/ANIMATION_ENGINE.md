@@ -2,7 +2,7 @@
 
 ## Overview
 
-Yugen Boot renders a simulated UEFI menu: it does not start an operating system. The frame loop in `main.rs` polls input, advances UI state using elapsed time, draws the scene and interface into a software back buffer, presents it with GOP BLT, then paces the next frame. It targets at most 30 frames per second; actual performance depends on firmware, display resolution and QEMU TCG.
+Yugen Boot renders an animated UEFI menu and can hand selected EFI images to firmware. Fixture tests do not establish that a real OS boots. The frame loop in `main.rs` polls input, advances UI state using elapsed time, draws the scene and interface into a software back buffer, presents it with GOP BLT, then paces the next frame. The default cap is 30 FPS and is configurable; actual performance depends on firmware, resolution and QEMU TCG.
 
 ## Timing and delta time
 
@@ -26,7 +26,7 @@ Buffers and the horizontal scaling map are allocated once, not per frame. The lo
 
 ## UI state machine
 
-`UiState` advances through `Intro`, `Menu`, `ToLoading`, `Loading` and `ToMenu`. Escape returns control to firmware from any phase. An input during the intro skips it and is consumed rather than also selecting an entry. In the menu, Up and Down wrap selection and pause the countdown. Enter or timeout captures the current selection and begins the transition. The loading screen shows the selected entry, `接続`, a rotating eight-dot spinner and a demo-mode notice. Enter returns through a transition to the paused menu. Transition phases ignore selection changes. Repeated Enter events require a 250 ms quiet interval; basic UEFI input does not expose key release, so this is a debounce rather than a guarantee about every firmware's repeat behavior.
+`UiState` manages intro, menu, transition, loading and return states. Escape returns control to firmware. Up and Down wrap selection and pause the optional countdown. Enter or timeout captures the selected entry; the loading transition leads to firmware image handoff. If the image returns or fails, its status is shown and automatic retry remains paused. A returned success is not an OS boot. Repeated Enter events require a 250 ms quiet interval; basic UEFI input does not expose key release.
 
 The intro fades the landscape, then reveals the header, Japanese title, staggered menu entries, countdown and footer. `scene_dim` dims the scene for the intro and selection transition. Each menu item's colors interpolate independently while the highlighted bar slides between positions; rapid navigation changes its target without indexing outside the entry list. The progress bar uses the remaining elapsed time rather than frame count.
 
@@ -41,10 +41,10 @@ The graphics regression pattern is presented briefly before the animation starts
 
 ## Customization and performance
 
-- Frame cap: `FRAME_DURATION` in `main.rs`.
-- Landscape quality cap: `MAX_SCENE_WIDTH` and `MAX_SCENE_HEIGHT` in `main.rs`.
+- Frame cap: `fps_limit` in configuration (default 30).
+- Landscape quality: `animation_quality` (`high` or `low`).
 - Intro and selection durations: `INTRO_DURATION` and `TRANSITION_DURATION` in `ui.rs`.
-- Countdown: `TIMEOUT_SECONDS` in `ui.rs`.
+- Countdown: `countdown_enabled` and `timeout_seconds` in configuration.
 - Particle count, drift, fade and mountain speeds/profiles: `scene.rs`.
 - Moon period, radius and glow opacity: `scene.rs`.
 - Palette and design-space layout: color constants and `Layout` in `ui.rs`; landscape colors in `scene.rs`.

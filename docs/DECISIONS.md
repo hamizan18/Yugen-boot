@@ -25,8 +25,8 @@ Scale and center a 640×360 virtual design to the GOP resolution.
 
 ## ADR-011: Input and UI State
 
-Keep keyboard polling separate from UI state and rendering. The menu and
-confirmation screen are simulated; no boot entry is chainloaded.
+Keep keyboard polling separate from UI state and rendering. M3 used simulated
+entries; M5 replaces them with discovered entries and firmware actions.
 
 ## ADR-012: Redrawing Strategy
 
@@ -48,3 +48,20 @@ protocol where available, otherwise an x86 TSC calibrated against the
 firmware RTC. Calibration is bounded; an unusable time source returns an
 error. TSC stability and RTC resolution can affect accuracy. Navigation
 pauses the countdown; returning from confirmation leaves it paused.
+
+## ADR-015: Filesystem Discovery and Image Handoff
+
+Discover only firmware-exposed SimpleFS volumes and recognized paths, plus
+explicit opt-in generic paths; do not scan or rewrite BootOrder/Boot####
+variables. Identify entries by a checked device-path/file-path hash and hand
+the full path to firmware LoadImage/StartImage. Prechecks and cooperative
+self-recursion guards reduce accidents but do not replace firmware security
+or eliminate races. Debian 12 booted in QEMU; real Windows remains unverified.
+
+## ADR-016: Safe Configuration and Firmware Actions
+
+Read the optional configuration from the loaded image's volume; reject the
+entire file on errors and disable automatic countdown by default. Firmware
+settings are requested only by explicit selection and only when supported;
+this writes OsIndications and resets the virtual machine in testing. Returning
+to firmware is a separate action. Never use host firmware for development.

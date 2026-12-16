@@ -1,5 +1,6 @@
 # Rust compilation
 /target/
+/tests/host/target/
 
 # Virtual EFI System Partition
 /esp/
